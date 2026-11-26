@@ -1,0 +1,17 @@
+# Backend build output
+backend/target/
+
+# Frontend (also covered by frontend/.gitignore)
+node_modules/
+frontend/dist/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store

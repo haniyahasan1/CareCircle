@@ -1,0 +1,189 @@
+/*
+ * CareCircle design basics (spec section 8): calm, high contrast, large text,
+ * plenty of spacing, one accent colour, no gradients or decorative animation.
+ * Mobile first: the base styles are for phones, the media query widens for desktop.
+ */
+
+:root {
+  --color-text: #1a1a1a;
+  --color-muted: #4a4a4a;           /* still passes WCAG AA contrast on white */
+  --color-bg: #ffffff;
+  --color-surface: #f4f5f4;
+  --color-border: #d0d4d2;
+  --color-accent: #0b6e63;          /* the single accent colour: deep teal */
+  --color-accent-contrast: #ffffff;
+  --color-problem: #a4262c;
+
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2.5rem;
+
+  --radius: 10px;
+  --max-width: 60rem;
+
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 112.5%;                /* 18px base text, scales with the user's browser setting */
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.9rem;
+  line-height: 1.2;
+  margin: 0 0 var(--space-2);
+}
+
+a {
+  color: var(--color-accent);
+}
+
+/* Clear, thick focus ring for keyboard users */
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Header and navigation ---------- */
+
+.app-header {
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.app-header__inner {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--space-2);
+}
+
+.brand {
+  display: inline-block;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+  margin-bottom: var(--space-1);
+}
+
+.nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.nav-link {
+  display: inline-block;
+  min-height: 44px;                 /* comfortable touch target */
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.nav-link:hover {
+  background: var(--color-surface);
+}
+
+.nav-link.active {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+/* ---------- Main content ---------- */
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-2);
+}
+
+.lead {
+  font-size: 1.15rem;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+/* ---------- Footer ---------- */
+
+.app-footer {
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  padding: var(--space-2);
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.app-footer p {
+  margin: 0.25rem 0;
+}
+
+.api-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.api-status__dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--color-muted);
+}
+
+.api-status--ok .api-status__dot {
+  background: var(--color-accent);
+}
+
+.api-status--problem {
+  color: var(--color-problem);
+}
+
+.api-status--problem .api-status__dot {
+  background: var(--color-problem);
+}
+
+/* ---------- Wider screens ---------- */
+
+@media (min-width: 48rem) {
+  .app-header__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .brand {
+    margin-bottom: 0;
+  }
+
+  .app-main {
+    padding: var(--space-4) var(--space-2);
+  }
+}

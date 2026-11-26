@@ -1,0 +1,53 @@
+# Local infrastructure for CareCircle development.
+#   docker compose up -d     start everything in the background
+#   docker compose ps        see what's running and whether it's healthy
+#   docker compose down      stop (data is kept in named volumes)
+#   docker compose down -v   stop and wipe all data
+#
+# Credentials here are for local development only.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: carecircle
+      POSTGRES_USER: carecircle
+      POSTGRES_PASSWORD: carecircle
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carecircle -d carecircle"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Used from milestone 3 (timeline cache) and milestone 8 (login rate limiting).
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Used from milestone 6 (escalation events). Management UI: http://localhost:15672
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: carecircle
+      RABBITMQ_DEFAULT_PASS: carecircle
+    ports:
+      - "5672:5672"     # AMQP, used by the app
+      - "15672:15672"   # web management UI
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:

@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: carecircle
+
+  # Connection settings for the Postgres container in docker-compose.yml.
+  # ${VAR:default} means "use the environment variable if set, otherwise the default",
+  # so production can override these without changing code.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/carecircle}
+    username: ${DB_USERNAME:carecircle}
+    password: ${DB_PASSWORD:carecircle}
+
+  jpa:
+    hibernate:
+      # Flyway owns the schema. Hibernate only checks that entities match the tables
+      # and refuses to start if they don't, instead of silently altering tables.
+      ddl-auto: validate
+    # Close the database session when the service method returns, not at the end of the
+    # HTTP request. Forces us to load what we need explicitly (no surprise lazy queries).
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC   # all timestamps are stored in UTC (see spec section 5)
+
+  flyway:
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      # Show which components (db, disk) are up. Useful in development;
+      # will be restricted when we deploy (milestone 8).
+      show-details: always
