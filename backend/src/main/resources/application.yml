@@ -26,6 +26,19 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+carecircle:
+  jwt:
+    issuer: carecircle
+    # Base64 HMAC key used to sign access tokens (at least 32 bytes).
+    # This default is for LOCAL DEVELOPMENT ONLY; production sets JWT_SECRET.
+    secret: ${JWT_SECRET:uMVuITNk5LILu7BHhtW28hoR0hpv5VrWTrvFPfX80m77E4O9+jo7KsYZ1f/D97qm}
+    access-token-ttl: 15m
+    refresh-token-ttl: 14d
+  invites:
+    ttl: 72h
+    # Invite links point at the frontend, which shows the "join this circle" page.
+    frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+
 management:
   endpoints:
     web:

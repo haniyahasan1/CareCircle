@@ -80,7 +80,6 @@ a {
   font-weight: 700;
   color: var(--color-text);
   text-decoration: none;
-  margin-bottom: var(--space-1);
 }
 
 .nav-list {
@@ -169,20 +168,260 @@ a {
   background: var(--color-problem);
 }
 
+/* ---------- Header: account and circle picker ---------- */
+
+.app-header__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.circle-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-1) 0;
+}
+
+.circle-picker p {
+  margin: 0;
+}
+
+.circle-picker select {
+  width: auto;
+}
+
+/* ---------- Forms ---------- */
+
+.narrow {
+  max-width: 32rem;
+}
+
+.field {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.field label,
+.field legend {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+.field__hint {
+  margin: 0 0 0.4rem;
+  color: var(--color-muted);
+  font-size: 0.95rem;
+}
+
+.field__error {
+  margin: 0.4rem 0 0;
+  color: var(--color-problem);
+  font-weight: 600;
+}
+
+input:not([type='radio']),
+select {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--color-problem);
+}
+
+.radio {
+  display: flex;
+  gap: var(--space-1);
+  align-items: baseline;
+  padding: 0.4rem 0;
+  font-weight: 400 !important;
+}
+
+.radio input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--color-accent);
+}
+
+/* ---------- Buttons ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0.6rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--color-surface);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.button--primary {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.button--primary:hover:not(:disabled) {
+  background: #085a51;
+}
+
+.button--quiet {
+  border-color: transparent;
+  background: transparent;
+  min-height: 44px;
+  padding: 0.4rem 0.6rem;
+}
+
+.button--block {
+  width: 100%;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* ---------- Messages ---------- */
+
+.alert {
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  border: 2px solid var(--color-border);
+  background: var(--color-surface);
+  margin: 0 0 var(--space-2);
+}
+
+.alert--error {
+  border-color: var(--color-problem);
+  color: var(--color-problem);
+  background: #fdf3f3;
+  font-weight: 600;
+}
+
+.alert--success {
+  border-color: var(--color-accent);
+  background: #eef7f5;
+}
+
+.alert--success p {
+  margin-top: 0;
+}
+
+.invite-link {
+  margin-bottom: var(--space-1);
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+}
+
+/* ---------- Cards (member lists) ---------- */
+
+.section {
+  margin-top: var(--space-4);
+}
+
+h2 {
+  font-size: 1.4rem;
+  margin: 0 0 var(--space-1);
+}
+
+h3 {
+  font-size: 1.15rem;
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.card-list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.card__main p {
+  margin: 0;
+}
+
+.card__title {
+  font-weight: 600;
+}
+
+.card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.card__actions select {
+  width: auto;
+}
+
+.badge {
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Hidden visually but still read by screen readers */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 /* ---------- Wider screens ---------- */
 
 @media (min-width: 48rem) {
-  .app-header__inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .brand {
-    margin-bottom: 0;
-  }
-
   .app-main {
     padding: var(--space-4) var(--space-2);
   }

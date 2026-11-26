@@ -31,6 +31,22 @@ cd frontend && npm install && npm run dev
 
 Health check: http://localhost:8080/actuator/health
 
+## API so far
+
+| Method | Path | Who |
+| --- | --- | --- |
+| POST | `/api/auth/register`, `/login`, `/refresh`, `/logout` | anyone |
+| GET | `/api/me` | logged in |
+| POST / GET | `/api/circles` | logged in (create / list mine) |
+| GET | `/api/circles/{id}`, `/api/circles/{id}/members` | any member |
+| PATCH / DELETE | `/api/circles/{id}/members/{userId}` | admin |
+| PUT | `/api/circles/{id}/escalation-order` | admin |
+| POST / GET | `/api/circles/{id}/invites` | admin |
+| GET | `/api/invites/{token}` | anyone with the link |
+| POST | `/api/invites/{token}/accept` | the invited email only |
+
+Access tokens are JWTs valid for 15 minutes. Refresh tokens are valid for 14 days, single use (rotated on every refresh), and stored only as SHA-256 hashes. Inside a circle, permissions come from the member's role (`circle/Role.java`), checked by `circle/CircleAccess.java`.
+
 ## Tests
 
 ```bash

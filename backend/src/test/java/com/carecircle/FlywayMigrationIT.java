@@ -2,8 +2,6 @@ package com.carecircle;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -13,23 +11,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Checks that Flyway created the V1 tables and that the database itself enforces
+ * Checks that Flyway created the tables and that the database itself enforces
  * the rules we wrote into the schema (unique emails, valid roles).
  */
-@SpringBootTest
-@Import(TestcontainersConfiguration.class)
-class FlywayMigrationIT {
+class FlywayMigrationIT extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
 
     @Test
-    void createsTheFirstTables() {
+    void createsAllTables() {
         List<String> tables = jdbc.queryForList(
                 "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
                 String.class);
 
-        assertThat(tables).contains("users", "care_circles", "memberships");
+        assertThat(tables).contains("users", "care_circles", "memberships", "refresh_tokens", "invites");
     }
 
     @Test

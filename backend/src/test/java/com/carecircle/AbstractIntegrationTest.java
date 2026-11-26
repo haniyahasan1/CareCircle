@@ -1,0 +1,121 @@
+package com.carecircle;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.util.Map;
+import java.util.UUID;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Base class for integration tests: the whole app, a real Postgres (Testcontainers), and a
+ * controllable clock.
+ *
+ * <p>All subclasses share identical configuration, so Spring builds the application context
+ * (and starts the container) once and reuses it for every test class. That keeps the suite fast.
+ *
+ * <p>Tests don't clean the database between runs. Instead each test registers users with
+ * unique random emails, so tests never interfere with each other.
+ *
+ * <p>MockMvc sends requests through the full Spring stack (security filters, validation,
+ * controllers, exception handler) without opening a real network socket.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
+public abstract class AbstractIntegrationTest {
+
+    @Autowired
+    protected MockMvc mvc;
+
+    @Autowired
+    protected ObjectMapper objectMapper;
+
+    @Autowired
+    protected MutableClock clock;
+
+    @AfterEach
+    void resetClock() {
+        clock.reset();
+    }
+
+    /** A registered user plus the tokens they got at registration. */
+    protected record TestUser(long id, String name, String email, String password,
+                              String accessToken, String refreshToken) {
+    }
+
+    protected static final String PASSWORD = "correct-horse-battery";
+
+    protected static String uniqueEmail(String name) {
+        return name.toLowerCase().replace(' ', '.') + "+" + UUID.randomUUID().toString().substring(0, 8)
+                + "@example.com";
+    }
+
+    protected TestUser registerUser(String name) throws Exception {
+        return registerUser(name, uniqueEmail(name));
+    }
+
+    protected TestUser registerUser(String name, String email) throws Exception {
+        JsonNode body = json(perform(post("/api/auth/register"), null,
+                Map.of("name", name, "email", email, "password", PASSWORD))
+                .andExpect(status().isCreated()));
+        return new TestUser(body.at("/user/id").asLong(), name, email, PASSWORD,
+                body.get("accessToken").asText(), body.get("refreshToken").asText());
+    }
+
+    /** Sends a request as {@code user} (or anonymously if null), with an optional JSON body. */
+    protected ResultActions perform(MockHttpServletRequestBuilder request, TestUser user, Object body)
+            throws Exception {
+        if (user != null) {
+            request.header(HttpHeaders.AUTHORIZATION, "Bearer " + user.accessToken());
+        }
+        if (body != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body));
+        }
+        return mvc.perform(request);
+    }
+
+    protected ResultActions perform(MockHttpServletRequestBuilder request, TestUser user) throws Exception {
+        return perform(request, user, null);
+    }
+
+    protected JsonNode json(ResultActions result) throws Exception {
+        return objectMapper.readTree(result.andReturn().getResponse().getContentAsString());
+    }
+
+    protected long createCircle(TestUser admin, String recipientName) throws Exception {
+        JsonNode circle = json(perform(post("/api/circles"), admin,
+                Map.of("recipientName", recipientName, "recipientTimezone", "America/Toronto"))
+                .andExpect(status().isCreated()));
+        return circle.get("id").asLong();
+    }
+
+    /** Creates an invite and returns the raw token from the end of the invite link. */
+    protected String createInviteToken(TestUser admin, long circleId, String email, String role) throws Exception {
+        JsonNode invite = json(perform(post("/api/circles/{id}/invites", circleId), admin,
+                Map.of("email", email, "role", role))
+                .andExpect(status().isCreated()));
+        String url = invite.get("inviteUrl").asText();
+        return url.substring(url.lastIndexOf('/') + 1);
+    }
+
+    /** Registers a new user, invites them with {@code role}, and accepts the invite. */
+    protected TestUser joinCircle(TestUser admin, long circleId, String name, String role) throws Exception {
+        TestUser user = registerUser(name);
+        String token = createInviteToken(admin, circleId, user.email(), role);
+        perform(post("/api/invites/{token}/accept", token), user).andExpect(status().isOk());
+        return user;
+    }
+}

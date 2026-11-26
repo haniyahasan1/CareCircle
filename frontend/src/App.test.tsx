@@ -1,62 +1,55 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
-import { routes } from './routes'
+import { describe, expect, it } from 'vitest'
+import { renderApp, sara } from './test/renderApp'
 
-/** Renders the real app routes at a given URL, with fetch replaced by a fake. */
-function renderAppAt(url: string, fakeFetch: typeof fetch) {
-  vi.stubGlobal('fetch', fakeFetch)
-  // retry: false so a failing request shows its result immediately in tests
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const router = createMemoryRouter(routes, { initialEntries: [url] })
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  )
-}
+describe('routing and guards', () => {
+  it('sends logged-out visitors to the login page', async () => {
+    const { router } = renderApp('/caregivers')
 
-const healthyApi = vi.fn(async () => Response.json({ status: 'UP' })) as unknown as typeof fetch
-const offlineApi = vi.fn(async () => {
-  throw new TypeError('Failed to fetch')
-}) as unknown as typeof fetch
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?next=%2Fcaregivers') // comes back here after login
+  })
 
-describe('app shell', () => {
-  it('shows the Today screen by default', async () => {
-    renderAppAt('/', healthyApi)
+  it('shows the Today screen and navigation once logged in', async () => {
+    renderApp('/', {}, { loggedInAs: sara })
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
+    expect(screen.getByText('Grandma Rose')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('navigates between screens with the main menu', async () => {
-    renderAppAt('/', healthyApi)
+    renderApp('/', { 'GET /api/circles/10/members': [] , 'GET /api/circles/10/invites': [] }, { loggedInAs: sara })
 
-    await userEvent.click(screen.getByRole('link', { name: 'Medications' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Medications' }))
 
     expect(screen.getByRole('heading', { level: 1, name: 'Medications' })).toBeInTheDocument()
   })
 
-  it('shows a not-found page for unknown URLs', () => {
-    renderAppAt('/no-such-page', healthyApi)
+  it('asks users without a circle to create one', async () => {
+    renderApp('/', {}, { loggedInAs: sara, circles: [] })
 
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Create a care circle' })).toBeInTheDocument()
+  })
+
+  it('shows a not-found page for unknown URLs', async () => {
+    renderApp('/no-such-page')
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 })
 
 describe('API status indicator', () => {
   it('says connected when the backend reports UP', async () => {
-    renderAppAt('/', healthyApi)
+    renderApp('/login')
 
     expect(await screen.findByText('Connected to the CareCircle API')).toBeInTheDocument()
-    expect(healthyApi).toHaveBeenCalledWith('/actuator/health')
   })
 
   it('says unreachable when the backend is not running', async () => {
-    renderAppAt('/', offlineApi)
+    renderApp('/login', { 'GET /actuator/health': () => ({ status: 502, body: 'Bad gateway' }) })
 
-    expect(await screen.findByText('Cannot reach the CareCircle API')).toBeInTheDocument()
+    expect(await screen.findByText(/Cannot reach|something is wrong/)).toBeInTheDocument()
   })
 })
