@@ -82,9 +82,9 @@ class CircleAuthorizationIT extends AbstractIntegrationTest {
                 new Endpoint("POST invite", () -> post("/api/circles/{id}/invites", circleId),
                         Map.of("email", "new.person@example.com", "role", "VIEWER"), 201, 403, 403),
                 new Endpoint("GET pending invites", () -> get("/api/circles/{id}/invites", circleId), null,
-                        200, 403, 403),
-                new Endpoint("log a dose (LOG_DOSES check)", () -> post(LogDoseProbeController.PATH, circleId), null,
-                        204, 204, 403));
+                        200, 403, 403));
+        // Logging doses (the LOG_DOSES permission) is covered against the real endpoints in
+        // dose/DoseAuthorizationIT.
     }
 
     Stream<Arguments> cases() {

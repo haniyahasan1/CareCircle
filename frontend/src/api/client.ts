@@ -90,21 +90,23 @@ type RequestOptions = {
   body?: unknown
   /** false for login/register: a 401 there means "wrong password", not "token expired". */
   auth?: boolean
+  /** Extra request headers, e.g. { 'Idempotency-Key': '...' }. */
+  headers?: Record<string, string>
 }
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, auth = true } = options
+  const { method = 'GET', body, auth = true, headers = {} } = options
 
   if (auth && !accessToken && storedRefreshToken()) {
     await refreshSession() // e.g. right after a page reload
   }
 
-  let response = await send(path, method, body, auth ? accessToken : null)
+  let response = await send(path, method, body, auth ? accessToken : null, headers)
 
   if (auth && response.status === 401 && storedRefreshToken()) {
     const refreshed = await refreshSession()
     if (refreshed) {
-      response = await send(path, method, body, accessToken)
+      response = await send(path, method, body, accessToken, headers)
     }
   }
   if (auth && response.status === 401) {
@@ -115,8 +117,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   return parseResponse<T>(response)
 }
 
-function send(path: string, method: string, body: unknown, token: string | null) {
-  const headers: Record<string, string> = {}
+function send(path: string, method: string, body: unknown, token: string | null, extraHeaders = {}) {
+  const headers: Record<string, string> = { ...extraHeaders }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers['Authorization'] = `Bearer ${token}`
 

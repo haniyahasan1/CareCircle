@@ -38,11 +38,12 @@ class CircleMembershipIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$[1].escalationOrder").value(2))
                 .andExpect(jsonPath("$[2].escalationOrder").value(nullValue()));
 
-        perform(post(LogDoseProbeController.PATH, circleId), caregiver)
-                .andExpect(status().isNoContent());
-        perform(post(LogDoseProbeController.PATH, circleId), viewer)
+        long dose = createDueDose(admin, circleId);
+        perform(post("/api/doses/{id}/administer", dose), viewer)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value("You don't have permission to log doses"));
+        perform(post("/api/doses/{id}/administer", dose), caregiver)
+                .andExpect(status().isOk());
     }
 
     @Test

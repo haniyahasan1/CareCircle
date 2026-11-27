@@ -27,16 +27,18 @@ public final class TimelineDtos {
      * @param dueAt     the exact moment, in UTC (e.g. 2027-03-15T12:00:00Z)
      * @param localTime the same moment on the recipient's clock (08:00). Sent by the server
      *                  so every client shows the same time, whatever zone the viewer is in.
+     * @param administeredBy who gave or skipped it (null while pending)
      */
     public record TimelineItem(Long doseId, Long medicationId, String medicationName, String dosage,
                                String instructions, Instant dueAt, LocalTime localTime, TimelineStatus status,
-                               PersonRef assignedTo, PersonRef administeredBy, Instant administeredAt) {
+                               PersonRef assignedTo, PersonRef administeredBy, Instant administeredAt,
+                               String skipReason) {
 
         static TimelineItem from(TimelineEntry entry, ZoneId zone, Instant now) {
             return new TimelineItem(entry.doseId(), entry.medicationId(), entry.medicationName(), entry.dosage(),
                     entry.instructions(), entry.dueAt(), LocalTime.ofInstant(entry.dueAt(), zone),
                     TimelineStatus.of(entry.storedStatus(), entry.dueAt(), now),
-                    entry.assignedTo(), entry.administeredBy(), entry.administeredAt());
+                    entry.assignedTo(), entry.administeredBy(), entry.administeredAt(), entry.skipReason());
         }
     }
 }

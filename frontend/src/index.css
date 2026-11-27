@@ -540,6 +540,23 @@ h3 {
   background: var(--color-surface);
 }
 
+/* The action area spans the full card width, under the details. */
+.dose-card__actions {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.dose-card__actions .alert {
+  margin: 0;
+}
+
+/* The main action on the main screen: big and easy to hit on a phone. */
+.button--large {
+  min-height: 56px;
+  font-size: 1.15rem;
+}
+
 /* ---------- Medications ---------- */
 
 .card--stacked {

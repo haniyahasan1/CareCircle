@@ -1,4 +1,6 @@
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { useAdministerDose, useSkipDose } from '../api/doses'
 import { useTimeline } from '../api/medications'
 import type { TimelineItem, TimelineStatus } from '../api/types'
 import { useCurrentCircle } from '../circle/CircleContext'
@@ -77,7 +79,13 @@ export function TodayPage() {
       {timeline.data && timeline.data.items.length > 0 && (
         <ol className="timeline" aria-label="Doses">
           {timeline.data.items.map((item) => (
-            <DoseCard key={item.doseId} item={item} timeZone={timeline.data.timezone} />
+            <DoseCard
+              key={item.doseId}
+              item={item}
+              timeZone={timeline.data.timezone}
+              circleId={circle.id}
+              canLogDoses={circle.myRole !== 'VIEWER'}
+            />
           ))}
         </ol>
       )}
@@ -85,7 +93,23 @@ export function TodayPage() {
   )
 }
 
-function DoseCard({ item, timeZone }: { item: TimelineItem; timeZone: string }) {
+type DoseCardProps = { item: TimelineItem; timeZone: string; circleId: number; canLogDoses: boolean }
+
+/** Pending doses that can be marked as given now (from 30 minutes before the due time). */
+const GIVABLE: TimelineStatus[] = ['DUE', 'LATE', 'MISSED']
+
+const SKIP_REASONS = ['Refused', 'Doctor paused it', 'Out of this medication', 'Asleep or away']
+
+function DoseCard({ item, timeZone, circleId, canLogDoses }: DoseCardProps) {
+  const administer = useAdministerDose(circleId)
+  const skip = useSkipDose(circleId)
+  const [skipping, setSkipping] = useState(false)
+
+  const isPending = !['GIVEN', 'SKIPPED'].includes(item.status)
+  const busy = administer.isPending || skip.isPending
+  // e.g. "Already given by Sara at 8:04 AM" when someone else got there first (409)
+  const error = administer.error ?? skip.error
+
   return (
     <li className={`dose-card dose-card--${item.status.toLowerCase()}`}>
       <p className="dose-card__time">{formatTimeOfDay(item.localTime)}</p>
@@ -99,10 +123,94 @@ function DoseCard({ item, timeZone }: { item: TimelineItem; timeZone: string }) 
           <p>
             {STATUS_LABELS[item.status]} by {item.administeredBy.name} at{' '}
             {formatTimeInZone(item.administeredAt, timeZone)}
+            {item.skipReason && <span className="muted"> · {item.skipReason}</span>}
           </p>
         )}
       </div>
       <span className={`status status--${item.status.toLowerCase()}`}>{STATUS_LABELS[item.status]}</span>
+
+      {canLogDoses && isPending && (
+        <div className="dose-card__actions">
+          <ErrorMessage message={error?.message} />
+          {GIVABLE.includes(item.status) && !skipping && (
+            <button
+              className="button button--primary button--block button--large"
+              disabled={busy}
+              // A new key per tap. Automatic retries of this tap reuse it (see api/doses.ts).
+              onClick={() => administer.mutate({ doseId: item.doseId, idempotencyKey: crypto.randomUUID() })}
+            >
+              {administer.isPending ? 'Saving…' : 'Mark as given'}
+            </button>
+          )}
+          {skipping ? (
+            <SkipForm
+              medicationName={item.medicationName}
+              busy={busy}
+              onSkip={(reason) =>
+                skip.mutate(
+                  { doseId: item.doseId, idempotencyKey: crypto.randomUUID(), reason },
+                  { onSuccess: () => setSkipping(false) },
+                )
+              }
+              onCancel={() => setSkipping(false)}
+            />
+          ) : (
+            <button className="button button--quiet" disabled={busy} onClick={() => setSkipping(true)}>
+              Skip this dose…
+            </button>
+          )}
+        </div>
+      )}
     </li>
+  )
+}
+
+type SkipFormProps = { medicationName: string; busy: boolean; onSkip: (reason: string) => void; onCancel: () => void }
+
+function SkipForm({ medicationName, busy, onSkip, onCancel }: SkipFormProps) {
+  const [choice, setChoice] = useState(SKIP_REASONS[0])
+  const [other, setOther] = useState('')
+  const reason = choice === 'Other' ? other.trim() : choice
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (reason) onSkip(reason)
+  }
+
+  return (
+    <form className="panel" onSubmit={handleSubmit}>
+      <fieldset className="field">
+        <legend>Why is {medicationName} being skipped?</legend>
+        {[...SKIP_REASONS, 'Other'].map((option) => (
+          <label key={option} className="radio">
+            <input
+              type="radio"
+              name="skip-reason"
+              value={option}
+              checked={choice === option}
+              onChange={() => setChoice(option)}
+            />
+            <span>{option}</span>
+          </label>
+        ))}
+        {choice === 'Other' && (
+          <input
+            aria-label="Other reason"
+            value={other}
+            maxLength={200}
+            onChange={(e) => setOther(e.target.value)}
+            autoFocus
+          />
+        )}
+      </fieldset>
+      <div className="button-row">
+        <button type="submit" className="button" disabled={busy || !reason}>
+          Skip dose
+        </button>
+        <button type="button" className="button button--quiet" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
   )
 }

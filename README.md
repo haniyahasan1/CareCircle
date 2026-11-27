@@ -49,6 +49,8 @@ Health check: http://localhost:8080/actuator/health
 | GET | `/api/medications/{medId}/schedules` | any member |
 | POST / PUT / DELETE | `/api/medications/{medId}/schedules[/{scheduleId}]` | admin |
 | GET | `/api/circles/{id}/timeline?date=YYYY-MM-DD` | any member (no date = today in the recipient's time zone) |
+| POST | `/api/doses/{id}/administer` (optional `Idempotency-Key` header) | admin, caregiver |
+| POST | `/api/doses/{id}/skip` with `{ "reason": "Refused" }` | admin, caregiver |
 
 Access tokens are JWTs valid for 15 minutes. Refresh tokens are valid for 14 days, single use (rotated on every refresh), and stored only as SHA-256 hashes. Inside a circle, permissions come from the member's role (`circle/Role.java`), checked by `circle/CircleAccess.java`.
 
@@ -58,6 +60,18 @@ Access tokens are JWTs valid for 15 minutes. Refresh tokens are valid for 14 day
 - `DoseGenerator` turns schedules into concrete `scheduled_doses` rows for today plus the next 7 days: nightly at 03:00 UTC, at startup, and right after any schedule change. A unique constraint on `(schedule_id, due_at)` plus `INSERT ... ON CONFLICT DO NOTHING` means running it twice never creates duplicates.
 - Each dose is stored as an exact UTC instant, computed date by date in the recipient's zone (`DoseCalendar`), so 8:00am stays 8:00am across daylight saving changes (13:00Z in winter, 12:00Z in summer in Toronto).
 - The timeline is cached in Redis as one hash per circle (`timeline:circle:{id}`, one field per date). Any change deletes the hash after the transaction commits. Statuses such as *late* or *missed* depend on the current time, so they are computed on every read and never cached.
+
+## Double-dose protection
+
+A dose can be marked as given exactly once, even when several people tap at the same moment.
+
+1. **Optimistic locking.** `scheduled_doses.version` is mapped with `@Version`, so saving sends `UPDATE … WHERE id = ? AND version = ?`. Of 100 simultaneous requests, Postgres lets one update the row; the others then find a newer version, update nothing, and get **409 Conflict** with who gave it and when (`"Already given by Sara at 8:04 AM"`).
+2. **Database trigger.** Once a dose is GIVEN or SKIPPED, a trigger rejects any change to its outcome, and any delete, even from plain SQL.
+3. **Idempotency-Key.** A retried request with the same key (double tap, flaky connection) returns the original result instead of a 409. The key is stored in the same transaction as the dose, so the two always agree.
+
+Pills come off the count (`SET pills_remaining = pills_remaining - pills_per_dose`, one atomic statement) and an audit event is written, in that same transaction. `DoseConcurrencyIT` fires 100 real HTTP requests at one dose: exactly 1 succeeds, 99 get 409, and the count drops by exactly one dose.
+
+The `audit_events` table records every change in a circle and is append-only, enforced by a trigger.
 
 ## Tests
 

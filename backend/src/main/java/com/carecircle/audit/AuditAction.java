@@ -1,0 +1,19 @@
+package com.carecircle.audit;
+
+/** Every kind of action recorded in the audit log. Stored by name, so never rename one. */
+public enum AuditAction {
+    CIRCLE_CREATED,
+    INVITE_CREATED,
+    INVITE_ACCEPTED,
+    MEMBER_ROLE_CHANGED,
+    MEMBER_REMOVED,
+    ESCALATION_ORDER_CHANGED,
+    MEDICATION_CREATED,
+    MEDICATION_UPDATED,
+    MEDICATION_STOPPED,
+    SCHEDULE_CREATED,
+    SCHEDULE_UPDATED,
+    SCHEDULE_DELETED,
+    DOSE_GIVEN,
+    DOSE_SKIPPED
+}

@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -30,9 +29,6 @@ class DoseGenerationIT extends AbstractIntegrationTest {
 
     @Autowired
     DoseGenerator generator;
-
-    @Autowired
-    JdbcTemplate jdbc;
 
     private TestUser admin;
     private long medicationId;

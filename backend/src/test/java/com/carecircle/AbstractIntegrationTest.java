@@ -9,10 +9,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,10 +37,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>MockMvc sends requests through the full Spring stack (security filters, validation,
  * controllers, exception handler) without opening a real network socket.
  */
-// "-" disables the nightly cron, so it can never fire in the middle of a test; tests call the
-// generator directly when they need it.
+// "-" disables the nightly jobs, so they can never fire in the middle of a test; tests call
+// them directly when they need them.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "carecircle.doses.generation-cron=-")
+        properties = {"carecircle.doses.generation-cron=-", "carecircle.idempotency.cleanup-cron=-"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
 public abstract class AbstractIntegrationTest {
@@ -50,6 +53,9 @@ public abstract class AbstractIntegrationTest {
 
     @Autowired
     protected MutableClock clock;
+
+    @Autowired
+    protected JdbcTemplate jdbc;
 
     @AfterEach
     void resetClock() {
@@ -164,5 +170,20 @@ public abstract class AbstractIntegrationTest {
         body.put("daysOfWeek", days);
         body.put("assignedUserId", assignedUserId);
         return body;
+    }
+
+    /**
+     * Inserts a dose of this medication due at {@code dueAt}, straight into the table (no
+     * schedule needed). Tests use it to get a dose that is due right now.
+     */
+    protected long insertDose(long medicationId, Instant dueAt) {
+        return jdbc.queryForObject(
+                "INSERT INTO scheduled_doses (medication_id, due_at) VALUES (?, ?) RETURNING id",
+                Long.class, medicationId, Timestamp.from(dueAt));
+    }
+
+    /** A new medication with one dose that is due now. Returns the dose id. */
+    protected long createDueDose(TestUser admin, long circleId) throws Exception {
+        return insertDose(createMedication(admin, circleId, "Fictionalol"), clock.instant());
     }
 }

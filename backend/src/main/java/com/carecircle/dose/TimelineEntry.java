@@ -10,7 +10,8 @@ import java.time.Instant;
  */
 public record TimelineEntry(Long doseId, Long medicationId, String medicationName, String dosage,
                             String instructions, Instant dueAt, DoseStatus storedStatus,
-                            PersonRef assignedTo, PersonRef administeredBy, Instant administeredAt) {
+                            PersonRef assignedTo, PersonRef administeredBy, Instant administeredAt,
+                            String skipReason) {
 
     static TimelineEntry from(ScheduledDose dose) {
         var medication = dose.getMedication();
@@ -18,6 +19,6 @@ public record TimelineEntry(Long doseId, Long medicationId, String medicationNam
         return new TimelineEntry(dose.getId(), medication.getId(), medication.getName(), medication.getDosage(),
                 medication.getInstructions(), dose.getDueAt(), dose.getStatus(),
                 schedule == null ? null : PersonRef.of(schedule.getAssignedUser()),
-                PersonRef.of(dose.getAdministeredBy()), dose.getAdministeredAt());
+                PersonRef.of(dose.getAdministeredBy()), dose.getAdministeredAt(), dose.getSkipReason());
     }
 }

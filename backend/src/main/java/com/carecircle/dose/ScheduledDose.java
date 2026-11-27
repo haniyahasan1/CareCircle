@@ -19,7 +19,8 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 
 /**
- * One dose that should be given at one moment. Rows are created by {@link DoseGenerator}
+ * One dose that should be given at one moment. administeredBy / administeredAt record who
+ * handled it and when, whether it was GIVEN or SKIPPED. Rows are created by {@link DoseGenerator}
  * (with plain SQL, for its ON CONFLICT DO NOTHING), and read here through JPA.
  */
 @Entity
@@ -53,6 +54,9 @@ public class ScheduledDose {
 
     private Instant administeredAt;
 
+    /** Why it was skipped ("Refused", "Doctor paused it"). Only for SKIPPED doses. */
+    private String skipReason;
+
     /**
      * Optimistic locking (milestone 4): every UPDATE checks and bumps this number, so two
      * people saving the same dose at once can't both succeed.
@@ -61,6 +65,25 @@ public class ScheduledDose {
     private long version;
 
     protected ScheduledDose() {
+    }
+
+    public boolean isPending() {
+        return status == DoseStatus.PENDING;
+    }
+
+    // The only two ways a dose changes, both one-way. Callers check isPending() first; the
+    // version check and the database trigger catch anyone who raced past that check.
+    void markGiven(User by, Instant at) {
+        this.status = DoseStatus.GIVEN;
+        this.administeredBy = by;
+        this.administeredAt = at;
+    }
+
+    void markSkipped(User by, Instant at, String reason) {
+        this.status = DoseStatus.SKIPPED;
+        this.administeredBy = by;
+        this.administeredAt = at;
+        this.skipReason = reason;
     }
 
     public Long getId() {
@@ -89,5 +112,13 @@ public class ScheduledDose {
 
     public Instant getAdministeredAt() {
         return administeredAt;
+    }
+
+    public String getSkipReason() {
+        return skipReason;
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

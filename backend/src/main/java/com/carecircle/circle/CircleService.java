@@ -1,5 +1,7 @@
 package com.carecircle.circle;
 
+import com.carecircle.audit.AuditAction;
+import com.carecircle.audit.AuditLog;
 import com.carecircle.auth.User;
 import com.carecircle.auth.UserRepository;
 import com.carecircle.circle.CircleDtos.CircleResponse;
@@ -10,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 
 /** Creating circles and listing the circles a user belongs to. */
 @Service
@@ -19,14 +22,16 @@ public class CircleService {
     private final MembershipRepository memberships;
     private final UserRepository users;
     private final CircleAccess access;
+    private final AuditLog auditLog;
     private final Clock clock;
 
     public CircleService(CareCircleRepository circles, MembershipRepository memberships, UserRepository users,
-                         CircleAccess access, Clock clock) {
+                         CircleAccess access, AuditLog auditLog, Clock clock) {
         this.circles = circles;
         this.memberships = memberships;
         this.users = users;
         this.access = access;
+        this.auditLog = auditLog;
         this.clock = clock;
     }
 
@@ -42,6 +47,8 @@ public class CircleService {
         CareCircle circle = circles.save(new CareCircle(request.recipientName().trim(), request.recipientTimezone(),
                 creator, clock.instant()));
         Membership membership = memberships.save(new Membership(creator, circle, Role.ADMIN, 1, clock.instant()));
+        auditLog.record(circle.getId(), userId, AuditAction.CIRCLE_CREATED,
+                Map.of("recipientName", circle.getRecipientName(), "timezone", circle.getRecipientTimezone()));
         return CircleResponse.from(membership);
     }
 

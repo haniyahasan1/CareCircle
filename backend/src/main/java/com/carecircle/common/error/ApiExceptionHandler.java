@@ -38,7 +38,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ProblemDetail handleApiException(ApiException ex) {
-        return ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
+        ex.properties().forEach(problem::setProperty);
+        return problem;
     }
 
     /** Thrown by CircleAccess when the user isn't allowed to do something in a circle. */

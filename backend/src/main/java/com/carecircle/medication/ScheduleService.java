@@ -1,5 +1,7 @@
 package com.carecircle.medication;
 
+import com.carecircle.audit.AuditAction;
+import com.carecircle.audit.AuditLog;
 import com.carecircle.auth.User;
 import com.carecircle.circle.CircleAccess;
 import com.carecircle.circle.CirclePermission;
@@ -13,7 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Schedules of one medication (/api/medications/{id}/schedules).
@@ -33,16 +37,18 @@ public class ScheduleService {
     private final MembershipRepository memberships;
     private final CircleAccess access;
     private final ApplicationEventPublisher events;
+    private final AuditLog auditLog;
     private final Clock clock;
 
     public ScheduleService(MedicationRepository medications, ScheduleRepository schedules,
                            MembershipRepository memberships, CircleAccess access,
-                           ApplicationEventPublisher events, Clock clock) {
+                           ApplicationEventPublisher events, AuditLog auditLog, Clock clock) {
         this.medications = medications;
         this.schedules = schedules;
         this.memberships = memberships;
         this.access = access;
         this.events = events;
+        this.auditLog = auditLog;
         this.clock = clock;
     }
 
@@ -63,6 +69,7 @@ public class ScheduleService {
         Schedule schedule = schedules.save(new Schedule(medication, request.timesOfDay(), request.daysOfWeek(),
                 assignee(medication, request.assignedUserId()), clock.instant()));
         announceChange(medication);
+        audit(userId, medication, AuditAction.SCHEDULE_CREATED, schedule);
         return ScheduleResponse.from(schedule);
     }
 
@@ -73,6 +80,7 @@ public class ScheduleService {
         Schedule schedule = findSchedule(medicationId, scheduleId);
         schedule.update(request.timesOfDay(), request.daysOfWeek(), assignee(medication, request.assignedUserId()));
         announceChange(medication);
+        audit(userId, medication, AuditAction.SCHEDULE_UPDATED, schedule);
         return ScheduleResponse.from(schedule);
     }
 
@@ -80,7 +88,9 @@ public class ScheduleService {
     public void delete(Long userId, Long medicationId, Long scheduleId) {
         Medication medication = findMedication(medicationId);
         access.require(userId, circleIdOf(medication), CirclePermission.MANAGE_MEDICATIONS);
-        schedules.delete(findSchedule(medicationId, scheduleId));
+        Schedule schedule = findSchedule(medicationId, scheduleId);
+        audit(userId, medication, AuditAction.SCHEDULE_DELETED, schedule);
+        schedules.delete(schedule);
         announceChange(medication);
     }
 
@@ -104,6 +114,17 @@ public class ScheduleService {
         // schedules and writes doses with plain SQL) sees it.
         schedules.flush();
         events.publishEvent(new MedicationChangedEvent(circleIdOf(medication), medication.getId()));
+    }
+
+    private void audit(Long userId, Medication medication, AuditAction action, Schedule schedule) {
+        Map<String, Object> details = new HashMap<>();
+        details.put("medicationId", medication.getId());
+        details.put("medicationName", medication.getName());
+        details.put("scheduleId", schedule.getId());
+        details.put("timesOfDay", schedule.getTimesOfDay().stream().map(Object::toString).toList());
+        details.put("daysOfWeek", schedule.daysOfWeek());
+        details.put("assignedUserId", schedule.getAssignedUser() == null ? null : schedule.getAssignedUser().getId());
+        auditLog.record(circleIdOf(medication), userId, action, details);
     }
 
     private Medication findMedication(Long medicationId) {

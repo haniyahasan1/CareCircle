@@ -113,8 +113,10 @@ export type TimelineItem = {
   localTime: string
   status: TimelineStatus
   assignedTo: PersonRef | null
+  /** Who gave or skipped it, and when (null while pending). */
   administeredBy: PersonRef | null
   administeredAt: string | null
+  skipReason: string | null
 }
 
 export type Timeline = {
@@ -122,4 +124,18 @@ export type Timeline = {
   date: string
   timezone: string
   items: TimelineItem[]
+}
+
+// ----- Giving and skipping doses (DoseDtos.java) -----
+
+export type DoseResult = {
+  doseId: number
+  medicationId: number
+  medicationName: string
+  status: 'PENDING' | 'GIVEN' | 'SKIPPED'
+  administeredBy: PersonRef | null
+  administeredAt: string | null
+  skipReason: string | null
+  /** Pills left after a dose was given; null for a skip. */
+  pillsRemaining: number | null
 }

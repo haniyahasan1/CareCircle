@@ -2,6 +2,8 @@ package com.carecircle.common.error;
 
 import org.springframework.http.HttpStatus;
 
+import java.util.Map;
+
 /**
  * An error we expect and want to show to the client with a specific HTTP status,
  * e.g. "email already registered" (409) or "invite expired" (410).
@@ -13,14 +15,28 @@ import org.springframework.http.HttpStatus;
 public class ApiException extends RuntimeException {
 
     private final HttpStatus status;
+    private final Map<String, Object> properties;
 
     public ApiException(HttpStatus status, String message) {
+        this(status, message, Map.of());
+    }
+
+    /**
+     * @param properties extra fields added to the JSON error body, e.g. who already gave a dose:
+     *                   {@code {"detail": "Already given by Sara at 8:04 AM", "administeredBy": {...}}}
+     */
+    public ApiException(HttpStatus status, String message, Map<String, Object> properties) {
         super(message);
         this.status = status;
+        this.properties = Map.copyOf(properties);
     }
 
     public HttpStatus status() {
         return status;
+    }
+
+    public Map<String, Object> properties() {
+        return properties;
     }
 
     public static ApiException badRequest(String message) {
@@ -37,6 +53,11 @@ public class ApiException extends RuntimeException {
 
     public static ApiException conflict(String message) {
         return new ApiException(HttpStatus.CONFLICT, message);
+    }
+
+    /** 422: the request is well-formed but can't be done right now (e.g. a dose that isn't due yet). */
+    public static ApiException unprocessable(String message) {
+        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, message);
     }
 
     /** 410 Gone: the thing existed but is no longer usable (e.g. an expired invite). */

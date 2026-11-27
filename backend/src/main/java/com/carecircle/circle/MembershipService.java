@@ -1,5 +1,7 @@
 package com.carecircle.circle;
 
+import com.carecircle.audit.AuditAction;
+import com.carecircle.audit.AuditLog;
 import com.carecircle.circle.CircleDtos.MemberResponse;
 import com.carecircle.common.error.ApiException;
 import org.springframework.context.ApplicationEventPublisher;
@@ -33,12 +35,14 @@ public class MembershipService {
     private final MembershipRepository memberships;
     private final CircleAccess access;
     private final ApplicationEventPublisher events;
+    private final AuditLog auditLog;
 
     public MembershipService(MembershipRepository memberships, CircleAccess access,
-                             ApplicationEventPublisher events) {
+                             ApplicationEventPublisher events, AuditLog auditLog) {
         this.memberships = memberships;
         this.access = access;
         this.events = events;
+        this.auditLog = auditLog;
     }
 
     @Transactional(readOnly = true)
@@ -59,8 +63,11 @@ public class MembershipService {
             ensureAnotherAdminExists(circleId);
         }
 
-        boolean wasInChain = member.getRole().isInEscalationChain();
+        Role oldRole = member.getRole();
+        boolean wasInChain = oldRole.isInEscalationChain();
         member.changeRole(newRole);
+        auditLog.record(circleId, adminId, AuditAction.MEMBER_ROLE_CHANGED,
+                Map.of("userId", memberUserId, "from", oldRole, "to", newRole));
 
         if (wasInChain && !newRole.isInEscalationChain()) {
             member.setEscalationOrder(null);
@@ -81,6 +88,8 @@ public class MembershipService {
             ensureAnotherAdminExists(circleId);
         }
         boolean wasInChain = member.getRole().isInEscalationChain();
+        auditLog.record(circleId, adminId, AuditAction.MEMBER_REMOVED,
+                Map.of("userId", memberUserId, "role", member.getRole()));
         memberships.delete(member);
         memberships.flush(); // run the DELETE now so renumberChain doesn't see the removed member
         renumberChain(circleId);
@@ -114,6 +123,7 @@ public class MembershipService {
         for (Membership member : chain) {
             member.setEscalationOrder(positionOf.get(member.getUser().getId()));
         }
+        auditLog.record(circleId, adminId, AuditAction.ESCALATION_ORDER_CHANGED, Map.of("userIds", orderedUserIds));
         // The unique (circle_id, escalation_order) constraint is DEFERRABLE, so temporary
         // duplicates during these updates are fine; it's checked once at commit.
         return list(adminId, circleId);

@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Timeline, TimelineItem } from '../api/types'
-import { circle, renderApp, sara } from '../test/renderApp'
+import { callsTo, circle, renderApp, sara } from '../test/renderApp'
 
 function item(overrides: Partial<TimelineItem>): TimelineItem {
   return {
@@ -17,6 +17,7 @@ function item(overrides: Partial<TimelineItem>): TimelineItem {
     assignedTo: null,
     administeredBy: null,
     administeredAt: null,
+    skipReason: null,
     ...overrides,
   }
 }
@@ -86,5 +87,89 @@ describe('TodayPage', () => {
 
     expect(await screen.findByText('No doses scheduled for this day.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Add a medication/ })).not.toBeInTheDocument()
+  })
+
+  describe('giving and skipping', () => {
+    const dueDose = item({ doseId: 42, status: 'DUE' })
+    const dueTimeline: Timeline = { ...timeline, items: [dueDose] }
+
+    it('marks a dose as given, sending a fresh Idempotency-Key', async () => {
+      const { fetchMock } = renderApp(
+        '/',
+        {
+          'GET /api/circles/10/timeline': dueTimeline,
+          'POST /api/doses/42/administer': { doseId: 42, status: 'GIVEN' },
+        },
+        { loggedInAs: sara },
+      )
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Mark as given' }))
+
+      const call = fetchMock.mock.calls.find(([input]) => String(input) === '/api/doses/42/administer')!
+      const headers = call[1]?.headers as Record<string, string>
+      expect(headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+    })
+
+    it('shows who already gave it when someone else got there first', async () => {
+      renderApp(
+        '/',
+        {
+          'GET /api/circles/10/timeline': dueTimeline,
+          'POST /api/doses/42/administer': () => ({
+            status: 409,
+            body: { detail: 'Already given by Omar at 8:04 AM', administeredBy: { userId: 2, name: 'Omar' } },
+          }),
+        },
+        { loggedInAs: sara },
+      )
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Mark as given' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Already given by Omar at 8:04 AM')
+    })
+
+    it('skips a dose with a chosen reason', async () => {
+      const { fetchMock } = renderApp(
+        '/',
+        {
+          'GET /api/circles/10/timeline': dueTimeline,
+          'POST /api/doses/42/skip': { doseId: 42, status: 'SKIPPED' },
+        },
+        { loggedInAs: sara },
+      )
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Skip this dose…' }))
+      await userEvent.click(screen.getByRole('radio', { name: 'Other' }))
+      await userEvent.type(screen.getByLabelText('Other reason'), 'Vomiting')
+      await userEvent.click(screen.getByRole('button', { name: 'Skip dose' }))
+
+      expect(callsTo(fetchMock, 'POST', '/api/doses/42/skip')).toEqual([{ reason: 'Vomiting' }])
+    })
+
+    it('offers only Skip for a dose that is not due yet', async () => {
+      renderApp('/', { 'GET /api/circles/10/timeline': { ...timeline, items: [item({ status: 'UPCOMING' })] } }, {
+        loggedInAs: sara,
+      })
+
+      expect(await screen.findByRole('button', { name: 'Skip this dose…' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Mark as given' })).not.toBeInTheDocument()
+    })
+
+    it('shows viewers no buttons, and shows why a dose was skipped', async () => {
+      const skipped = item({
+        status: 'SKIPPED',
+        administeredBy: { userId: 2, name: 'Omar' },
+        administeredAt: '2027-01-04T13:10:00Z',
+        skipReason: 'Refused',
+      })
+      renderApp('/', { 'GET /api/circles/10/timeline': { ...timeline, items: [dueDose, skipped] } }, {
+        loggedInAs: sara,
+        circles: [circle({ myRole: 'VIEWER' })],
+      })
+
+      expect(await screen.findByText(/Skipped by Omar at 8:10 AM/)).toHaveTextContent('Refused')
+      expect(screen.queryByRole('button', { name: 'Mark as given' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Skip/ })).not.toBeInTheDocument()
+    })
   })
 })

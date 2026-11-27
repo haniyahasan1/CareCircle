@@ -1,5 +1,7 @@
 package com.carecircle.circle;
 
+import com.carecircle.audit.AuditAction;
+import com.carecircle.audit.AuditLog;
 import com.carecircle.auth.User;
 import com.carecircle.auth.UserRepository;
 import com.carecircle.circle.CircleDtos.CircleResponse;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Inviting people to a circle by link.
@@ -36,15 +39,17 @@ public class InviteService {
     private final UserRepository users;
     private final CircleAccess access;
     private final InviteProperties properties;
+    private final AuditLog auditLog;
     private final Clock clock;
 
     public InviteService(InviteRepository invites, MembershipRepository memberships, UserRepository users,
-                         CircleAccess access, InviteProperties properties, Clock clock) {
+                         CircleAccess access, InviteProperties properties, AuditLog auditLog, Clock clock) {
         this.invites = invites;
         this.memberships = memberships;
         this.users = users;
         this.access = access;
         this.properties = properties;
+        this.auditLog = auditLog;
         this.clock = clock;
     }
 
@@ -60,6 +65,10 @@ public class InviteService {
         String token = SecureTokens.generate();
         Invite invite = invites.save(new Invite(admin.getCircle(), email, request.role(), SecureTokens.hash(token),
                 admin.getUser(), now.plus(properties.ttl()), now));
+
+        // The token is a secret: only the email and role go in the permanent log.
+        auditLog.record(circleId, adminId, AuditAction.INVITE_CREATED,
+                Map.of("inviteId", invite.getId(), "email", email, "role", request.role()));
 
         String url = properties.frontendBaseUrl() + "/invites/" + token;
         return new InviteCreatedResponse(invite.getId(), invite.getEmail(), invite.getRole(), invite.getExpiresAt(), url);
@@ -112,6 +121,8 @@ public class InviteService {
         Membership membership = memberships.save(
                 new Membership(user, invite.getCircle(), invite.getRole(), escalationOrder, now));
         invite.markAccepted(user, now);
+        auditLog.record(circleId, userId, AuditAction.INVITE_ACCEPTED,
+                Map.of("inviteId", invite.getId(), "role", invite.getRole()));
         return CircleResponse.from(membership);
     }
 
