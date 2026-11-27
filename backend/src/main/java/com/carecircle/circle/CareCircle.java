@@ -37,6 +37,16 @@ public class CareCircle {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    // Missed-dose alert timing, in minutes after the due time (see EscalationTiming).
+    @Column(nullable = false)
+    private int firstAlertMinutes = 15;
+
+    @Column(nullable = false)
+    private int secondAlertMinutes = 30;
+
+    @Column(nullable = false)
+    private int adminAlertMinutes = 60;
+
     protected CareCircle() {
     }
 
@@ -61,5 +71,16 @@ public class CareCircle {
 
     public ZoneId zone() {
         return ZoneId.of(recipientTimezone);
+    }
+
+    public EscalationTiming escalationTiming() {
+        return new EscalationTiming(firstAlertMinutes, secondAlertMinutes, adminAlertMinutes);
+    }
+
+    /** Callers validate first; the database CHECK constraint is the backstop. */
+    public void changeEscalationTiming(EscalationTiming timing) {
+        this.firstAlertMinutes = timing.firstAlertMinutes();
+        this.secondAlertMinutes = timing.secondAlertMinutes();
+        this.adminAlertMinutes = timing.adminAlertMinutes();
     }
 }

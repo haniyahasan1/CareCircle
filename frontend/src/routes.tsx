@@ -8,6 +8,7 @@ import { LoginPage } from './pages/LoginPage'
 import { MedicationsPage } from './pages/MedicationsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { SignUpPage } from './pages/SignUpPage'
 import { TodayPage } from './pages/TodayPage'
 
@@ -52,16 +53,7 @@ export const routes: RouteObject[] = [
                   />
                 ),
               },
-              {
-                path: 'settings',
-                element: (
-                  <PlaceholderPage
-                    title="Settings"
-                    description="Escalation timing and notification preferences."
-                    milestone={6}
-                  />
-                ),
-              },
+              { path: 'settings', element: <SettingsPage /> },
             ],
           },
         ],

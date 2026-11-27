@@ -79,7 +79,7 @@ class DoseTransactions {
 
         ensurePending(dose, circle.zone());
         Instant now = clock.instant();
-        if (TimelineStatus.of(dose.getStatus(), dose.getDueAt(), now) == TimelineStatus.UPCOMING) {
+        if (TimelineStatus.isBeforeDueWindow(dose.getDueAt(), now)) {
             throw ApiException.unprocessable("This dose isn't due until "
                     + TIME.format(dose.getDueAt().atZone(circle.zone()))
                     + ". It can be marked as given from 30 minutes before.");

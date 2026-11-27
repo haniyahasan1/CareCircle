@@ -26,6 +26,24 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:carecircle}
+    password: ${RABBITMQ_PASSWORD:carecircle}
+    # The outbox relay waits for RabbitMQ to confirm each message before marking it as sent.
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        # A listener that throws is tried 3 times (waiting 1s, then 2s), then the message is
+        # rejected without requeueing, which sends it to the dead-letter queue.
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+        default-requeue-rejected: false
+
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -54,6 +72,22 @@ carecircle:
   websocket:
     # Pages allowed to open the live-updates WebSocket (comma-separated in an env variable).
     allowed-origins: ${FRONTEND_BASE_URL:http://localhost:5173}
+  outbox:
+    poll-interval-ms: 1000
+  escalation:
+    scan-interval-ms: 15000
+    start-window: 1h
+    max-wait-hop: 60s
+    expire-after: 2h
+  sms:
+    # "fake" logs texts instead of sending them. Set SMS_PROVIDER=twilio plus the
+    # TWILIO_* variables to send real texts.
+    provider: ${SMS_PROVIDER:fake}
+    twilio:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      from-number: ${TWILIO_FROM_NUMBER:}
+      api-base-url: https://api.twilio.com
   idempotency:
     cleanup-cron: "0 30 3 * * *"   # daily at 03:30 UTC
 

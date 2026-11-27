@@ -5,9 +5,10 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.containers.RabbitMQContainer;
 
 /**
- * Starts a real, throwaway Postgres and Redis in Docker for integration tests.
+ * Starts a real, throwaway Postgres, Redis and RabbitMQ in Docker for integration tests.
  *
  * <p>{@code @ServiceConnection} tells Spring Boot to point the app's DataSource at this
  * container (random port, generated password) instead of the values in application.yml.
@@ -25,6 +26,13 @@ public class TestcontainersConfiguration {
     PostgreSQLContainer<?> postgresContainer() {
         // Same major version as docker-compose.yml
         return new PostgreSQLContainer<>("postgres:17-alpine");
+    }
+
+    /** Same image as docker-compose.yml. */
+    @Bean
+    @ServiceConnection
+    RabbitMQContainer rabbitContainer() {
+        return new RabbitMQContainer("rabbitmq:4-management-alpine");
     }
 
     /**

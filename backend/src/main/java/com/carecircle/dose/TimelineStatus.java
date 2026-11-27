@@ -1,5 +1,7 @@
 package com.carecircle.dose;
 
+import com.carecircle.circle.EscalationTiming;
+
 import java.time.Duration;
 import java.time.Instant;
 
@@ -8,13 +10,14 @@ import java.time.Instant;
  *
  * <pre>
  *   ---- UPCOMING ----|---- DUE ----|---- LATE ----|---- MISSED ----
- *                  -30 min       due +15 min       +60 min
+ *                  -30 min        due   1st alert      admin alert
+ *                                       (+15 default)  (+60 default)
  * </pre>
- * The +15 and +60 boundaries match the escalation chain in milestone 6: the first text goes
- * out when a dose becomes late, and the admin is contacted when it's missed.
+ * LATE and MISSED follow the circle's escalation timing, so the timeline turns "late" exactly
+ * when the first text goes out and "missed" when the admin is contacted.
  *
  * <p>Computed from the stored {@link DoseStatus}, the due time and "now", every time the
- * timeline is read. Storing it would need a job to flip thousands of rows every minute.
+ * timeline is read. Storing it would need a job to flip rows every minute.
  */
 public enum TimelineStatus {
     UPCOMING,
@@ -24,25 +27,29 @@ public enum TimelineStatus {
     GIVEN,
     SKIPPED;
 
-    static final Duration DUE_FROM = Duration.ofMinutes(30);    // before the due time
-    static final Duration LATE_AFTER = Duration.ofMinutes(15);  // after the due time
-    static final Duration MISSED_AFTER = Duration.ofMinutes(60);
+    /** A dose counts as due (and can be marked as given) from 30 minutes before its time. */
+    static final Duration DUE_FROM = Duration.ofMinutes(30);
 
-    public static TimelineStatus of(DoseStatus stored, Instant dueAt, Instant now) {
+    public static TimelineStatus of(DoseStatus stored, Instant dueAt, Instant now, EscalationTiming timing) {
         return switch (stored) {
             case GIVEN -> GIVEN;
             case SKIPPED -> SKIPPED;
             case PENDING -> {
-                if (now.isBefore(dueAt.minus(DUE_FROM))) {
+                if (isBeforeDueWindow(dueAt, now)) {
                     yield UPCOMING;
-                } else if (now.isBefore(dueAt.plus(LATE_AFTER))) {
+                } else if (now.isBefore(dueAt.plus(timing.lateAfter()))) {
                     yield DUE;
-                } else if (now.isBefore(dueAt.plus(MISSED_AFTER))) {
+                } else if (now.isBefore(dueAt.plus(timing.missedAfter()))) {
                     yield LATE;
                 } else {
                     yield MISSED;
                 }
             }
         };
+    }
+
+    /** True until 30 minutes before the due time: too early to give the dose. */
+    static boolean isBeforeDueWindow(Instant dueAt, Instant now) {
+        return now.isBefore(dueAt.minus(DUE_FROM));
     }
 }

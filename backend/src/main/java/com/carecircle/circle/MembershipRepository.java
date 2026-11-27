@@ -31,6 +31,11 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
             + "order by m.escalationOrder")
     List<Membership> findEscalationChain(Long circleId);
 
+    /** The chain with each person's user (name, phone) loaded in the same query. */
+    @Query("select m from Membership m join fetch m.user where m.circle.id = :circleId "
+            + "and m.escalationOrder is not null order by m.escalationOrder")
+    List<Membership> findEscalationChainWithUser(Long circleId);
+
     @Query("select coalesce(max(m.escalationOrder), 0) from Membership m where m.circle.id = :circleId")
     int findMaxEscalationOrder(Long circleId);
 }

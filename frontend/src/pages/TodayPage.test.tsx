@@ -18,6 +18,7 @@ function item(overrides: Partial<TimelineItem>): TimelineItem {
     administeredBy: null,
     administeredAt: null,
     skipReason: null,
+    alerts: [],
     ...overrides,
   }
 }
@@ -171,5 +172,20 @@ describe('TodayPage', () => {
       expect(screen.queryByRole('button', { name: 'Mark as given' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Skip/ })).not.toBeInTheDocument()
     })
+  })
+
+  it('lists the missed-dose texts sent for a late dose', async () => {
+    const late = item({
+      status: 'LATE',
+      alerts: [
+        { step: 1, notified: { userId: 2, name: 'Omar' }, outcome: 'SENT', at: '2027-01-04T13:15:00Z' },
+        { step: 2, notified: { userId: 3, name: 'Priya' }, outcome: 'NO_PHONE', at: '2027-01-04T13:30:00Z' },
+      ],
+    })
+    renderApp('/', { 'GET /api/circles/10/timeline': { ...timeline, items: [late] } }, { loggedInAs: sara })
+
+    const alerts = await screen.findByRole('list', { name: 'Missed-dose alerts' })
+    expect(alerts).toHaveTextContent('Text sent to Omar at 8:15 AM')
+    expect(alerts).toHaveTextContent("Couldn't text Priya at 8:30 AM: no mobile number")
   })
 })

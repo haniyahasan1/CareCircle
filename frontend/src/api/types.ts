@@ -117,6 +117,15 @@ export type TimelineItem = {
   administeredBy: PersonRef | null
   administeredAt: string | null
   skipReason: string | null
+  /** Missed-dose alerts sent so far, oldest first. */
+  alerts: DoseAlert[]
+}
+
+export type DoseAlert = {
+  step: 1 | 2 | 3
+  notified: PersonRef | null
+  outcome: 'SENT' | 'NO_PHONE' | 'NO_RECIPIENT' | 'FAILED' | 'CANCELLED' | 'EXPIRED'
+  at: string
 }
 
 export type Timeline = {
@@ -149,4 +158,13 @@ export type LiveEvent = {
   medicationName: string | null
   actor: PersonRef | null
   occurredAt: string
+}
+
+// ----- Escalation settings (EscalationSettingsController.java) -----
+
+/** Minutes after the due time at which each missed-dose alert goes out. */
+export type EscalationSettings = {
+  firstAlertMinutes: number
+  secondAlertMinutes: number
+  adminAlertMinutes: number
 }

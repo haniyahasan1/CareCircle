@@ -15,5 +15,8 @@ public enum AuditAction {
     SCHEDULE_UPDATED,
     SCHEDULE_DELETED,
     DOSE_GIVEN,
-    DOSE_SKIPPED
+    DOSE_SKIPPED,
+    ESCALATION_SETTINGS_CHANGED,
+    /** Recorded by the system (no actor) when a missed-dose text goes out. */
+    ESCALATION_ALERT_SENT
 }

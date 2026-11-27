@@ -1,5 +1,6 @@
 package com.carecircle.dose;
 
+import com.carecircle.circle.EscalationTiming;
 import com.carecircle.common.PersonRef;
 
 import java.time.Instant;
@@ -28,17 +29,19 @@ public final class TimelineDtos {
      * @param localTime the same moment on the recipient's clock (08:00). Sent by the server
      *                  so every client shows the same time, whatever zone the viewer is in.
      * @param administeredBy who gave or skipped it (null while pending)
+     * @param alerts         missed-dose alerts so far, oldest first
      */
     public record TimelineItem(Long doseId, Long medicationId, String medicationName, String dosage,
                                String instructions, Instant dueAt, LocalTime localTime, TimelineStatus status,
                                PersonRef assignedTo, PersonRef administeredBy, Instant administeredAt,
-                               String skipReason) {
+                               String skipReason, List<DoseAlerts.Alert> alerts) {
 
-        static TimelineItem from(TimelineEntry entry, ZoneId zone, Instant now) {
+        static TimelineItem from(TimelineEntry entry, ZoneId zone, Instant now, EscalationTiming timing) {
             return new TimelineItem(entry.doseId(), entry.medicationId(), entry.medicationName(), entry.dosage(),
                     entry.instructions(), entry.dueAt(), LocalTime.ofInstant(entry.dueAt(), zone),
-                    TimelineStatus.of(entry.storedStatus(), entry.dueAt(), now),
-                    entry.assignedTo(), entry.administeredBy(), entry.administeredAt(), entry.skipReason());
+                    TimelineStatus.of(entry.storedStatus(), entry.dueAt(), now, timing),
+                    entry.assignedTo(), entry.administeredBy(), entry.administeredAt(), entry.skipReason(),
+                    entry.alerts() == null ? List.of() : entry.alerts());
         }
     }
 }

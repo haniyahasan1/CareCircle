@@ -38,9 +38,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * controllers, exception handler) without opening a real network socket.
  */
 // "-" disables the nightly jobs, so they can never fire in the middle of a test; tests call
-// them directly when they need them.
+// them directly when they need them. The escalation machinery runs fast, so tests that move
+// the clock see the result within a second or two.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"carecircle.doses.generation-cron=-", "carecircle.idempotency.cleanup-cron=-"})
+        properties = {"carecircle.doses.generation-cron=-", "carecircle.idempotency.cleanup-cron=-",
+                "carecircle.outbox.poll-interval-ms=100", "carecircle.escalation.scan-interval-ms=200",
+                "carecircle.escalation.max-wait-hop=1s"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
 public abstract class AbstractIntegrationTest {
@@ -96,6 +99,21 @@ public abstract class AbstractIntegrationTest {
                 .andExpect(status().isOk()));
         return new TestUser(user.id(), user.name(), user.email(), user.password(),
                 body.get("accessToken").asText(), body.get("refreshToken").asText());
+    }
+
+    /** Registers a user with a mobile number (for escalation texts). */
+    protected TestUser registerUserWithPhone(String name, String phone) throws Exception {
+        String email = uniqueEmail(name);
+        JsonNode body = json(perform(post("/api/auth/register"), null,
+                Map.of("name", name, "email", email, "password", PASSWORD, "phone", phone))
+                .andExpect(status().isCreated()));
+        return new TestUser(body.at("/user/id").asLong(), name, email, PASSWORD,
+                body.get("accessToken").asText(), body.get("refreshToken").asText());
+    }
+
+    /** A fictional, unique-per-test phone number in the +1 555 range. */
+    protected static String fakePhone() {
+        return "+1555" + String.format("%07d", (long) (Math.random() * 10_000_000));
     }
 
     /** Sends a request as {@code user} (or anonymously if null), with an optional JSON body. */

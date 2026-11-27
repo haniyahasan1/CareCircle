@@ -51,6 +51,7 @@ Health check: http://localhost:8080/actuator/health
 | GET | `/api/circles/{id}/timeline?date=YYYY-MM-DD` | any member (no date = today in the recipient's time zone) |
 | POST | `/api/doses/{id}/administer` (optional `Idempotency-Key` header) | admin, caregiver |
 | POST | `/api/doses/{id}/skip` with `{ "reason": "Refused" }` | admin, caregiver |
+| GET / PUT | `/api/circles/{id}/escalation-settings` | any member / admin |
 | WS | `/ws` (STOMP) → subscribe to `/topic/circles/{id}` | members of that circle (JWT in the CONNECT frame) |
 
 Access tokens are JWTs valid for 15 minutes. Refresh tokens are valid for 14 days, single use (rotated on every refresh), and stored only as SHA-256 hashes. Inside a circle, permissions come from the member's role (`circle/Role.java`), checked by `circle/CircleAccess.java`.
@@ -81,6 +82,23 @@ Every open timeline updates within a second of a change, over a WebSocket using 
 - After a change commits, the server publishes a small event to `/topic/circles/{id}`, for example `{"type":"DOSE_GIVEN","medicationName":"Fictionalol","actor":{"name":"Sara"}}`. Browsers re-fetch the timeline through the REST API, so the API stays the single source of truth.
 - The cache is cleared before the event is sent, so the re-fetch never gets stale data.
 - Security: the access token is checked in the STOMP `CONNECT` frame. `SUBSCRIBE` is allowed only to circles you belong to. `SEND` is refused, so nobody can post fake events. The handshake only accepts the frontend's origin.
+
+## Escalation chain and the outbox
+
+If nobody marks a dose as given, people are texted in turn: the assigned caregiver at +15 minutes, the next person in the alert order at +30, and an admin at +60. Each circle can change the timing on the Settings page. The chain stops as soon as the dose is given or skipped.
+
+```
+DueDoseScanner ──(same transaction: mark dose + INSERT outbox row)──▶ outbox_messages
+OutboxRelay ──(publish, wait for broker confirm, mark sent)──▶ RabbitMQ "dose.due"
+EscalationListener ──▶ step 1 ──▶ escalation.steps ◀──(TTL expires, dead-letter)── escalation.wait
+EscalationService: too early? park in escalation.wait · handled? record CANCELLED, stop
+                   otherwise: claim step (unique dose+step) → SMS via Notifier → next step via outbox
+```
+
+- **Transactional outbox.** A database change and the message about it commit together, so a crash can't lose a message. Delivery is at-least-once, so every consumer ignores duplicates (`UNIQUE (dose_id, step)`).
+- **Delayed messages without plugins.** A wait queue with per-message TTL dead-letters into the work queue. Waits are capped at 60 s per hop, and each arrival re-checks the app's `Clock`. That keeps one long wait from holding back shorter ones, and lets tests move a controllable clock instead of sleeping. Alerts may arrive up to one hop late.
+- **SMS** goes through the `Notifier` interface: `FakeNotifier` (logs) by default, `TwilioNotifier` with `SMS_PROVIDER=twilio` plus `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER`. A failed text is recorded and the chain continues.
+- Failing messages are retried 3 times, then moved to the `carecircle.dead-letters` queue.
 
 ## Tests
 

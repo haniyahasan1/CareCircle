@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAdministerDose, useSkipDose } from '../api/doses'
 import { useTimeline } from '../api/medications'
-import type { TimelineItem, TimelineStatus } from '../api/types'
+import type { DoseAlert, TimelineItem, TimelineStatus } from '../api/types'
 import { useCurrentCircle } from '../circle/CircleContext'
 import { ErrorMessage } from '../components/FormField'
 import { addDays, formatLongDate, formatTimeInZone, formatTimeOfDay } from '../format'
@@ -126,6 +126,7 @@ function DoseCard({ item, timeZone, circleId, canLogDoses }: DoseCardProps) {
             {item.skipReason && <span className="muted"> · {item.skipReason}</span>}
           </p>
         )}
+        <AlertList alerts={item.alerts} timeZone={timeZone} />
       </div>
       <span className={`status status--${item.status.toLowerCase()}`}>{STATUS_LABELS[item.status]}</span>
 
@@ -162,6 +163,27 @@ function DoseCard({ item, timeZone, circleId, canLogDoses }: DoseCardProps) {
         </div>
       )}
     </li>
+  )
+}
+
+/** "Text sent to Omar at 8:15 AM": the missed-dose alerts so far. Cancelled steps aren't shown. */
+function AlertList({ alerts, timeZone }: { alerts: DoseAlert[]; timeZone: string }) {
+  const shown = alerts.filter((alert) => !['CANCELLED', 'EXPIRED'].includes(alert.outcome))
+  if (shown.length === 0) return null
+  return (
+    <ul className="alert-list" aria-label="Missed-dose alerts">
+      {shown.map((alert) => {
+        const who = alert.notified?.name ?? 'someone'
+        const at = formatTimeInZone(alert.at, timeZone)
+        const text = {
+          SENT: `Text sent to ${who} at ${at}`,
+          NO_PHONE: `Couldn't text ${who} at ${at}: no mobile number`,
+          FAILED: `Text to ${who} failed at ${at}`,
+          NO_RECIPIENT: `No one to text at ${at}`,
+        }[alert.outcome as 'SENT' | 'NO_PHONE' | 'FAILED' | 'NO_RECIPIENT']
+        return <li key={alert.step}>{text}</li>
+      })}
+    </ul>
   )
 }
 

@@ -10,7 +10,8 @@ public enum CirclePermission {
     LOG_DOSES("log doses"),
     WRITE_NOTES("write notes"),
     MANAGE_MEDICATIONS("manage medications"),
-    MANAGE_MEMBERS("manage members and invites");
+    MANAGE_MEMBERS("manage members and invites"),
+    MANAGE_SETTINGS("change the circle's settings");
 
     private final String description;
 

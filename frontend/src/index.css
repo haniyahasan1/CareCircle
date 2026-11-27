@@ -593,6 +593,14 @@ h3 {
   background: var(--color-surface);
 }
 
+/* Missed-dose texts sent for this dose. */
+.alert-list {
+  margin: var(--space-1) 0 0;
+  padding: 0 0 0 1.1rem;
+  font-size: 0.95rem;
+  color: var(--color-problem);
+}
+
 /* The action area spans the full card width, under the details. */
 .dose-card__actions {
   grid-column: 1 / -1;
