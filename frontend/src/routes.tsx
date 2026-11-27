@@ -5,9 +5,11 @@ import { AcceptInvitePage } from './pages/AcceptInvitePage'
 import { CaregiversPage } from './pages/CaregiversPage'
 import { CreateCirclePage } from './pages/CreateCirclePage'
 import { LoginPage } from './pages/LoginPage'
+import { MedicationsPage } from './pages/MedicationsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { SignUpPage } from './pages/SignUpPage'
+import { TodayPage } from './pages/TodayPage'
 
 /**
  * All routes of the app. Kept as plain data (not tied to a browser router) so tests can
@@ -33,26 +35,8 @@ export const routes: RouteObject[] = [
           {
             element: <RequireCircle />,
             children: [
-              {
-                index: true,
-                element: (
-                  <PlaceholderPage
-                    title="Today"
-                    description="Today's doses in order, with who gave each one and when."
-                    milestone={3}
-                  />
-                ),
-              },
-              {
-                path: 'medications',
-                element: (
-                  <PlaceholderPage
-                    title="Medications"
-                    description="Each medication with its pill count and predicted refill date."
-                    milestone={3}
-                  />
-                ),
-              },
+              { index: true, element: <TodayPage /> },
+              { path: 'medications', element: <MedicationsPage /> },
               { path: 'caregivers', element: <CaregiversPage /> },
               {
                 path: 'history',

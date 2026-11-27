@@ -53,7 +53,7 @@ export function SignUpPage() {
       <form onSubmit={handleSubmit} noValidate>
         <ErrorMessage message={error} />
         <FormField
-          label="Your name"
+          label="Full Name"
           autoComplete="name"
           value={form.name}
           onChange={update('name')}

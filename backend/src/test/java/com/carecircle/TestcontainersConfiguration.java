@@ -3,10 +3,11 @@ package com.carecircle;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
- * Starts a real, throwaway Postgres in Docker for integration tests.
+ * Starts a real, throwaway Postgres and Redis in Docker for integration tests.
  *
  * <p>{@code @ServiceConnection} tells Spring Boot to point the app's DataSource at this
  * container (random port, generated password) instead of the values in application.yml.
@@ -24,5 +25,15 @@ public class TestcontainersConfiguration {
     PostgreSQLContainer<?> postgresContainer() {
         // Same major version as docker-compose.yml
         return new PostgreSQLContainer<>("postgres:17-alpine");
+    }
+
+    /**
+     * Redis has no dedicated Testcontainers class here, so a generic container is used.
+     * {@code name = "redis"} tells Spring Boot what it is, so it can wire up the connection.
+     */
+    @Bean
+    @ServiceConnection(name = "redis")
+    GenericContainer<?> redisContainer() {
+        return new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
     }
 }

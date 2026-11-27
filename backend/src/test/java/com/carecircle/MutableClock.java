@@ -23,6 +23,11 @@ public class MutableClock extends Clock {
         offset = offset.plus(duration);
     }
 
+    /** Jumps to a moment (past or future), then keeps ticking in real time from there. */
+    public void travelTo(Instant moment) {
+        offset = Duration.between(Instant.now(), moment);
+    }
+
     public void reset() {
         offset = Duration.ZERO;
     }

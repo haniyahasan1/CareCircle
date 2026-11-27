@@ -230,7 +230,7 @@ a {
   font-weight: 600;
 }
 
-input:not([type='radio']),
+input:not([type='radio']):not([type='checkbox']),
 select {
   width: 100%;
   min-height: 48px;
@@ -417,6 +417,216 @@ h3 {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* ---------- Today: the dose timeline ---------- */
+
+.day-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+}
+
+.empty-state {
+  padding: var(--space-3) var(--space-2);
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.empty-state p {
+  margin: 0.25rem 0;
+}
+
+/* A vertical line on the left joins the cards into a timeline. */
+.timeline {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0 0 0 var(--space-2);
+  border-left: 3px solid var(--color-border);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.dose-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'time status'
+    'body body';
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.dose-card__time {
+  grid-area: time;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.dose-card__body {
+  grid-area: body;
+}
+
+.dose-card__body p {
+  margin: 0.15rem 0;
+}
+
+.dose-card__title {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.dose-card__dosage {
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+/* Status is always written out in words; colour and border only reinforce it. */
+.status {
+  grid-area: status;
+  align-self: start;
+  padding: 0.2rem 0.8rem;
+  border-radius: 999px;
+  border: 2px solid var(--color-border);
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.status--due {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.status--given {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.status--late,
+.status--missed {
+  border-color: var(--color-problem);
+  color: var(--color-problem);
+}
+
+.status--missed {
+  background: #fdf3f3;
+}
+
+.status--skipped {
+  color: var(--color-muted);
+  border-style: dashed;
+}
+
+.dose-card--due {
+  border-color: var(--color-accent);
+}
+
+.dose-card--late,
+.dose-card--missed {
+  border-color: var(--color-problem);
+}
+
+.dose-card--given,
+.dose-card--skipped {
+  background: var(--color-surface);
+}
+
+/* ---------- Medications ---------- */
+
+.card--stacked {
+  display: block;
+}
+
+.card--stacked > * + * {
+  margin-top: var(--space-2);
+}
+
+h2.card__title {
+  font-size: 1.3rem;
+  margin: 0 0 0.25rem;
+}
+
+.schedule-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.schedule-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.panel {
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.panel h3,
+.panel h4 {
+  margin-top: 0;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.time-row {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-bottom: var(--space-1);
+  max-width: 20rem;
+}
+
+.day-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Big tappable day chips: the checkbox is inside the label, so the whole chip toggles it. */
+.day-picker__day {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 48px;
+  padding: 0 0.9rem;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.day-picker__day input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--color-accent);
+}
+
+.day-picker__day:has(input:checked) {
+  border-color: var(--color-accent);
 }
 
 /* ---------- Wider screens ---------- */

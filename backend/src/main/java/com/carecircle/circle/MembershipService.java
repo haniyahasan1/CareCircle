@@ -2,12 +2,15 @@ package com.carecircle.circle;
 
 import com.carecircle.circle.CircleDtos.MemberResponse;
 import com.carecircle.common.error.ApiException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -29,10 +32,13 @@ public class MembershipService {
 
     private final MembershipRepository memberships;
     private final CircleAccess access;
+    private final ApplicationEventPublisher events;
 
-    public MembershipService(MembershipRepository memberships, CircleAccess access) {
+    public MembershipService(MembershipRepository memberships, CircleAccess access,
+                             ApplicationEventPublisher events) {
         this.memberships = memberships;
         this.access = access;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -59,6 +65,7 @@ public class MembershipService {
         if (wasInChain && !newRole.isInEscalationChain()) {
             member.setEscalationOrder(null);
             renumberChain(circleId);
+            events.publishEvent(new MemberLeftChainEvent(circleId, memberUserId));
         } else if (!wasInChain && newRole.isInEscalationChain()) {
             // Newly able to log doses: add them to the end of the chain.
             member.setEscalationOrder(memberships.findMaxEscalationOrder(circleId) + 1);
@@ -73,9 +80,14 @@ public class MembershipService {
         if (member.getRole() == Role.ADMIN) {
             ensureAnotherAdminExists(circleId);
         }
+        boolean wasInChain = member.getRole().isInEscalationChain();
         memberships.delete(member);
         memberships.flush(); // run the DELETE now so renumberChain doesn't see the removed member
         renumberChain(circleId);
+        if (wasInChain) {
+            // Lets other features react (e.g. un-assign their schedules) without this class knowing them.
+            events.publishEvent(new MemberLeftChainEvent(circleId, memberUserId));
+        }
     }
 
     /**
@@ -93,8 +105,14 @@ public class MembershipService {
             throw ApiException.badRequest("The order must list every admin and caregiver exactly once");
         }
 
+        // Build userId -> position once (O(n)) so each lookup below is O(1). Calling
+        // orderedUserIds.indexOf(...) inside the loop would rescan the list every time: O(n^2).
+        Map<Long, Integer> positionOf = new HashMap<>();
+        for (int i = 0; i < orderedUserIds.size(); i++) {
+            positionOf.put(orderedUserIds.get(i), i + 1);
+        }
         for (Membership member : chain) {
-            member.setEscalationOrder(orderedUserIds.indexOf(member.getUser().getId()) + 1);
+            member.setEscalationOrder(positionOf.get(member.getUser().getId()));
         }
         // The unique (circle_id, escalation_order) constraint is DEFERRABLE, so temporary
         // duplicates during these updates are fine; it's checked once at commit.

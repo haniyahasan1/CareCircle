@@ -1,0 +1,42 @@
+package com.carecircle.dose;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class TimelineStatusTest {
+
+    private static final Instant DUE = Instant.parse("2027-01-04T13:00:00Z");
+
+    /** Minutes relative to the due time, and the status a pending dose has at that moment. */
+    @ParameterizedTest(name = "{0} min -> {1}")
+    @CsvSource({
+            "-120, UPCOMING",
+            "-31,  UPCOMING",
+            "-30,  DUE",       // the "due" window opens 30 minutes early
+            "0,    DUE",
+            "14,   DUE",
+            "15,   LATE",      // first escalation step in milestone 6
+            "59,   LATE",
+            "60,   MISSED",    // admin is contacted in milestone 6
+            "600,  MISSED",
+    })
+    void pendingDoseStatusDependsOnTheTime(long minutesFromDue, TimelineStatus expected) {
+        Instant now = DUE.plus(Duration.ofMinutes(minutesFromDue));
+
+        assertThat(TimelineStatus.of(DoseStatus.PENDING, DUE, now)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DoseStatus.class, names = {"GIVEN", "SKIPPED"})
+    void givenAndSkippedDosesKeepTheirStatusForever(DoseStatus stored) {
+        Instant muchLater = DUE.plus(Duration.ofDays(3));
+
+        assertThat(TimelineStatus.of(stored, DUE, muchLater).name()).isEqualTo(stored.name());
+    }
+}

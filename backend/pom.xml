@@ -55,6 +55,12 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
+        <!-- Redis client (Lettuce) + StringRedisTemplate. Used to cache the daily timeline. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
         <!-- Flyway runs versioned SQL migrations (src/main/resources/db/migration) at startup -->
         <dependency>
             <groupId>org.flywaydb</groupId>

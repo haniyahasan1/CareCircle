@@ -55,3 +55,71 @@ export type InvitePreview = {
   expiresAt: string
   status: 'PENDING' | 'ACCEPTED' | 'EXPIRED'
 }
+
+// ----- Medications and schedules (MedicationDtos.java) -----
+
+export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+
+/** Someone shown inside another object: "assigned to Omar", "given by Sara". */
+export type PersonRef = { userId: number; name: string }
+
+export type Schedule = {
+  id: number
+  medicationId: number
+  /** Local times in the care recipient's time zone, "HH:mm", sorted. */
+  timesOfDay: string[]
+  daysOfWeek: DayOfWeek[]
+  assignedTo: PersonRef | null
+}
+
+export type Medication = {
+  id: number
+  name: string
+  dosage: string
+  instructions: string | null
+  pillsRemaining: number
+  pillsPerDose: number
+  active: boolean
+  schedules: Schedule[]
+}
+
+export type MedicationInput = {
+  name: string
+  dosage: string
+  instructions: string
+  pillsRemaining: number
+  pillsPerDose: number
+}
+
+export type ScheduleInput = {
+  timesOfDay: string[]
+  daysOfWeek: DayOfWeek[]
+  assignedUserId: number | null
+}
+
+// ----- Timeline (TimelineDtos.java) -----
+
+export type TimelineStatus = 'UPCOMING' | 'DUE' | 'LATE' | 'MISSED' | 'GIVEN' | 'SKIPPED'
+
+export type TimelineItem = {
+  doseId: number
+  medicationId: number
+  medicationName: string
+  dosage: string
+  instructions: string | null
+  /** The exact moment, UTC ISO string. */
+  dueAt: string
+  /** The same moment on the care recipient's clock, "HH:mm". */
+  localTime: string
+  status: TimelineStatus
+  assignedTo: PersonRef | null
+  administeredBy: PersonRef | null
+  administeredAt: string | null
+}
+
+export type Timeline = {
+  /** "YYYY-MM-DD" in the care recipient's calendar. */
+  date: string
+  timezone: string
+  items: TimelineItem[]
+}

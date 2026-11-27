@@ -13,6 +13,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -32,7 +34,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>MockMvc sends requests through the full Spring stack (security filters, validation,
  * controllers, exception handler) without opening a real network socket.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// "-" disables the nightly cron, so it can never fire in the middle of a test; tests call the
+// generator directly when they need it.
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "carecircle.doses.generation-cron=-")
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
 public abstract class AbstractIntegrationTest {
@@ -72,6 +77,18 @@ public abstract class AbstractIntegrationTest {
                 Map.of("name", name, "email", email, "password", PASSWORD))
                 .andExpect(status().isCreated()));
         return new TestUser(body.at("/user/id").asLong(), name, email, PASSWORD,
+                body.get("accessToken").asText(), body.get("refreshToken").asText());
+    }
+
+    /**
+     * Logs in again and returns the user with fresh tokens. Needed after moving the clock
+     * forward more than 15 minutes, because the old access token has then expired.
+     */
+    protected TestUser login(TestUser user) throws Exception {
+        JsonNode body = json(perform(post("/api/auth/login"), null,
+                Map.of("email", user.email(), "password", user.password()))
+                .andExpect(status().isOk()));
+        return new TestUser(user.id(), user.name(), user.email(), user.password(),
                 body.get("accessToken").asText(), body.get("refreshToken").asText());
     }
 
@@ -117,5 +134,35 @@ public abstract class AbstractIntegrationTest {
         String token = createInviteToken(admin, circleId, user.email(), role);
         perform(post("/api/invites/{token}/accept", token), user).andExpect(status().isOk());
         return user;
+    }
+
+    protected static final List<String> EVERY_DAY =
+            List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY");
+
+    /** Creates a medication with fictional details and returns its id. */
+    protected long createMedication(TestUser admin, long circleId, String name) throws Exception {
+        JsonNode medication = json(perform(post("/api/circles/{id}/medications", circleId), admin,
+                medicationBody(name)).andExpect(status().isCreated()));
+        return medication.get("id").asLong();
+    }
+
+    protected static Map<String, Object> medicationBody(String name) {
+        return Map.of("name", name, "dosage", "10 mg", "instructions", "With breakfast",
+                "pillsRemaining", 30, "pillsPerDose", 1);
+    }
+
+    /** Adds a schedule (times like "08:00") and returns the created schedule as JSON. */
+    protected JsonNode createSchedule(TestUser admin, long medicationId, List<String> times, List<String> days,
+                                      Long assignedUserId) throws Exception {
+        return json(perform(post("/api/medications/{id}/schedules", medicationId), admin,
+                scheduleBody(times, days, assignedUserId)).andExpect(status().isCreated()));
+    }
+
+    protected static Map<String, Object> scheduleBody(List<String> times, List<String> days, Long assignedUserId) {
+        Map<String, Object> body = new LinkedHashMap<>(); // allows a null assignedUserId, unlike Map.of
+        body.put("timesOfDay", times);
+        body.put("daysOfWeek", days);
+        body.put("assignedUserId", assignedUserId);
+        return body;
     }
 }

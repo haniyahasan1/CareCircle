@@ -44,8 +44,20 @@ Health check: http://localhost:8080/actuator/health
 | POST / GET | `/api/circles/{id}/invites` | admin |
 | GET | `/api/invites/{token}` | anyone with the link |
 | POST | `/api/invites/{token}/accept` | the invited email only |
+| GET | `/api/circles/{id}/medications`, `/medications/{medId}` | any member |
+| POST / PUT / DELETE | `/api/circles/{id}/medications[/{medId}]` | admin (DELETE stops the medication, history is kept) |
+| GET | `/api/medications/{medId}/schedules` | any member |
+| POST / PUT / DELETE | `/api/medications/{medId}/schedules[/{scheduleId}]` | admin |
+| GET | `/api/circles/{id}/timeline?date=YYYY-MM-DD` | any member (no date = today in the recipient's time zone) |
 
 Access tokens are JWTs valid for 15 minutes. Refresh tokens are valid for 14 days, single use (rotated on every refresh), and stored only as SHA-256 hashes. Inside a circle, permissions come from the member's role (`circle/Role.java`), checked by `circle/CircleAccess.java`.
+
+## How doses and time zones work
+
+- A schedule says *"08:00 and 20:00, every day"* in the care recipient's **local** time.
+- `DoseGenerator` turns schedules into concrete `scheduled_doses` rows for today plus the next 7 days: nightly at 03:00 UTC, at startup, and right after any schedule change. A unique constraint on `(schedule_id, due_at)` plus `INSERT ... ON CONFLICT DO NOTHING` means running it twice never creates duplicates.
+- Each dose is stored as an exact UTC instant, computed date by date in the recipient's zone (`DoseCalendar`), so 8:00am stays 8:00am across daylight saving changes (13:00Z in winter, 12:00Z in summer in Toronto).
+- The timeline is cached in Redis as one hash per circle (`timeline:circle:{id}`, one field per date). Any change deletes the hash after the transaction commits. Statuses such as *late* or *missed* depend on the current time, so they are computed on every read and never cached.
 
 ## Tests
 

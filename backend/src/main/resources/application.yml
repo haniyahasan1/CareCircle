@@ -26,6 +26,14 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # Give up quickly if Redis is unreachable: the timeline then comes straight from Postgres
+      # instead of the request hanging.
+      timeout: 500ms
+
 carecircle:
   jwt:
     issuer: carecircle
@@ -38,6 +46,11 @@ carecircle:
     ttl: 72h
     # Invite links point at the frontend, which shows the "join this circle" page.
     frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+  doses:
+    # Nightly at 03:00 UTC. Spring cron fields: second minute hour day month weekday.
+    generation-cron: "0 0 3 * * *"
+    days-ahead: 7
+    timeline-cache-ttl: 1h
 
 management:
   endpoints:
