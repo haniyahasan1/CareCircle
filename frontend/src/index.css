@@ -199,6 +199,59 @@ a {
   width: auto;
 }
 
+/* ---------- Live updates ---------- */
+
+.live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0 auto;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.live-status__dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  border: 2px solid var(--color-muted);
+}
+
+.live-status--live .live-status__dot {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.live-status--offline {
+  color: var(--color-problem);
+}
+
+.live-status--offline .live-status__dot {
+  border-color: var(--color-problem);
+}
+
+/* A notice pinned to the bottom of the screen, where thumbs and eyes are on a phone. */
+.live-notice {
+  position: fixed;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: var(--space-2);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.live-notice__text {
+  margin: 0;
+  max-width: 30rem;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-weight: 600;
+}
+
 /* ---------- Forms ---------- */
 
 .narrow {

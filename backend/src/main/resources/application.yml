@@ -51,6 +51,9 @@ carecircle:
     generation-cron: "0 0 3 * * *"
     days-ahead: 7
     timeline-cache-ttl: 1h
+  websocket:
+    # Pages allowed to open the live-updates WebSocket (comma-separated in an env variable).
+    allowed-origins: ${FRONTEND_BASE_URL:http://localhost:5173}
   idempotency:
     cleanup-cron: "0 30 3 * * *"   # daily at 03:30 UTC
 

@@ -51,6 +51,7 @@ Health check: http://localhost:8080/actuator/health
 | GET | `/api/circles/{id}/timeline?date=YYYY-MM-DD` | any member (no date = today in the recipient's time zone) |
 | POST | `/api/doses/{id}/administer` (optional `Idempotency-Key` header) | admin, caregiver |
 | POST | `/api/doses/{id}/skip` with `{ "reason": "Refused" }` | admin, caregiver |
+| WS | `/ws` (STOMP) → subscribe to `/topic/circles/{id}` | members of that circle (JWT in the CONNECT frame) |
 
 Access tokens are JWTs valid for 15 minutes. Refresh tokens are valid for 14 days, single use (rotated on every refresh), and stored only as SHA-256 hashes. Inside a circle, permissions come from the member's role (`circle/Role.java`), checked by `circle/CircleAccess.java`.
 
@@ -72,6 +73,14 @@ A dose can be marked as given exactly once, even when several people tap at the 
 Pills come off the count (`SET pills_remaining = pills_remaining - pills_per_dose`, one atomic statement) and an audit event is written, in that same transaction. `DoseConcurrencyIT` fires 100 real HTTP requests at one dose: exactly 1 succeeds, 99 get 409, and the count drops by exactly one dose.
 
 The `audit_events` table records every change in a circle and is append-only, enforced by a trigger.
+
+## Live updates
+
+Every open timeline updates within a second of a change, over a WebSocket using STOMP.
+
+- After a change commits, the server publishes a small event to `/topic/circles/{id}`, for example `{"type":"DOSE_GIVEN","medicationName":"Fictionalol","actor":{"name":"Sara"}}`. Browsers re-fetch the timeline through the REST API, so the API stays the single source of truth.
+- The cache is cleared before the event is sent, so the re-fetch never gets stale data.
+- Security: the access token is checked in the STOMP `CONNECT` frame. `SUBSCRIBE` is allowed only to circles you belong to. `SEND` is refused, so nobody can post fake events. The handshake only accepts the frontend's origin.
 
 ## Tests
 

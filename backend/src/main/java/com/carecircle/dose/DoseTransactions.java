@@ -33,7 +33,7 @@ import java.util.Optional;
  * <p>Everything in {@link #administer} happens in ONE database transaction:
  * <pre>
  *   permission check -> idempotency key -> is it still pending? -> mark GIVEN (version check)
- *   -> take pills off the count -> audit event -> clear timeline cache (after commit)
+ *   -> take pills off the count -> audit event -> announce the change (cache + live update, after commit)
  * </pre>
  * If any step fails, all of them are undone: no pills disappear for a dose that wasn't
  * recorded, and no audit entry describes something that didn't happen.
@@ -49,17 +49,17 @@ class DoseTransactions {
     private final IdempotencyKeys idempotencyKeys;
     private final PillCounter pillCounter;
     private final AuditLog auditLog;
-    private final TimelineCache timelineCache;
+    private final TimelineChanges timelineChanges;
     private final Clock clock;
 
     DoseTransactions(ScheduledDoseRepository doses, CircleAccess access, IdempotencyKeys idempotencyKeys,
-                     PillCounter pillCounter, AuditLog auditLog, TimelineCache timelineCache, Clock clock) {
+                     PillCounter pillCounter, AuditLog auditLog, TimelineChanges timelineChanges, Clock clock) {
         this.doses = doses;
         this.access = access;
         this.idempotencyKeys = idempotencyKeys;
         this.pillCounter = pillCounter;
         this.auditLog = auditLog;
-        this.timelineCache = timelineCache;
+        this.timelineChanges = timelineChanges;
         this.clock = clock;
     }
 
@@ -99,7 +99,7 @@ class DoseTransactions {
                 "medicationName", medication.getName(),
                 "dueAt", dose.getDueAt().toString(),
                 "pillsRemaining", pillsLeft));
-        timelineCache.evictAfterCommit(circle.getId());
+        timelineChanges.doseGiven(circle.getId(), doseId, medication.getName(), PersonRef.of(caregiver.getUser()));
 
         DoseResponse response = DoseResponse.from(dose, pillsLeft);
         complete(userId, idempotencyKey, response);
@@ -129,7 +129,7 @@ class DoseTransactions {
                 "medicationName", medication.getName(),
                 "dueAt", dose.getDueAt().toString(),
                 "reason", dose.getSkipReason()));
-        timelineCache.evictAfterCommit(circle.getId());
+        timelineChanges.doseSkipped(circle.getId(), doseId, medication.getName(), PersonRef.of(caregiver.getUser()));
 
         DoseResponse response = DoseResponse.from(dose, null);
         complete(userId, idempotencyKey, response);

@@ -53,6 +53,10 @@ public class SecurityConfig {
                                 "/api/auth/refresh", "/api/auth/logout").permitAll()
                         // Preview an invite before logging in ("Sara invited you to join...")
                         .requestMatchers(HttpMethod.GET, "/api/invites/*").permitAll()
+                        // The WebSocket handshake. Browsers can't send our Authorization header
+                        // here, so the token is checked in the STOMP CONNECT frame instead
+                        // (notification/StompAuthInterceptor).
+                        .requestMatchers("/ws").permitAll()
                         // Spring forwards errors to /error; without this, error responses for
                         // anonymous calls would be hidden behind a 401.
                         .requestMatchers("/error").permitAll()

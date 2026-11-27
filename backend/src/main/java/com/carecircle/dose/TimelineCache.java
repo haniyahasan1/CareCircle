@@ -6,8 +6,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -77,32 +75,10 @@ public class TimelineCache {
     }
 
     /**
-     * Forgets every cached date of this circle, once the current transaction has committed.
-     *
-     * <p>Why wait for the commit? If we deleted the cache entry immediately, another request
-     * could read the database before our transaction commits, see the <em>old</em> data, and put
-     * it back in the cache, where it would stay. After the commit, the database already has the
-     * new data, so any read that starts from then on caches fresh data.
-     *
-     * <p>Known small gap: a read that started <em>before</em> the commit and finishes after the
-     * eviction can still cache the old version. That needs two requests to interleave within
-     * milliseconds, and the TTL limits how long it could last. Milestone 5's live updates also
-     * refetch after every change. Closing it fully would need a version number per circle.
+     * Forgets every cached date of this circle: one DEL of one key.
+     * Called after a change commits, by {@link TimelineCacheInvalidator}.
      */
-    public void evictAfterCommit(Long circleId) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    evictNow(circleId);
-                }
-            });
-        } else {
-            evictNow(circleId);
-        }
-    }
-
-    void evictNow(Long circleId) {
+    public void evict(Long circleId) {
         try {
             redis.delete(key(circleId));
         } catch (Exception e) {

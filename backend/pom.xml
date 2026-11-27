@@ -55,6 +55,12 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
+        <!-- WebSockets + STOMP messaging, for live timeline updates -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+
         <!-- Redis client (Lettuce) + StringRedisTemplate. Used to cache the daily timeline. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

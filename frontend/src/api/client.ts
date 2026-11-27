@@ -19,6 +19,7 @@ import type { AuthResponse } from './types'
 const REFRESH_TOKEN_KEY = 'carecircle.refreshToken'
 
 let accessToken: string | null = null
+let accessTokenExpiresAt = 0 // epoch milliseconds
 let refreshInFlight: Promise<AuthResponse | null> | null = null
 let onSessionExpired: (() => void) | null = null
 
@@ -36,16 +37,30 @@ export class ApiError extends Error {
 
 export function saveSession(auth: AuthResponse) {
   accessToken = auth.accessToken
+  accessTokenExpiresAt = Date.parse(auth.accessTokenExpiresAt)
   localStorage.setItem(REFRESH_TOKEN_KEY, auth.refreshToken)
 }
 
 export function clearSession() {
   accessToken = null
+  accessTokenExpiresAt = 0
   localStorage.removeItem(REFRESH_TOKEN_KEY)
 }
 
 export function storedRefreshToken(): string | null {
   return localStorage.getItem(REFRESH_TOKEN_KEY)
+}
+
+/**
+ * An access token that is valid for at least another minute, refreshing first if needed.
+ * Used by the live-updates WebSocket, which sends the token once when it connects (so it
+ * can't rely on the "retry after 401" logic in apiFetch).
+ */
+export async function freshAccessToken(): Promise<string | null> {
+  if (!accessToken || accessTokenExpiresAt - Date.now() < 60_000) {
+    await refreshSession()
+  }
+  return accessToken
 }
 
 /** The AuthProvider registers here to find out when the session can't be refreshed any more. */

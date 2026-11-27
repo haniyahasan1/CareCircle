@@ -12,6 +12,8 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:8080',
       '/actuator': 'http://localhost:8080',
+      // Live updates: ws: true forwards the WebSocket upgrade too.
+      '/ws': { target: 'ws://localhost:8080', ws: true },
     },
   },
   test: {

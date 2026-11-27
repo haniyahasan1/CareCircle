@@ -63,18 +63,18 @@ public class DoseGenerator {
     private final MedicationRepository medications;
     private final ScheduledDoseRepository doses;
     private final JdbcTemplate jdbc;
-    private final TimelineCache timelineCache;
+    private final TimelineChanges timelineChanges;
     private final DoseProperties properties;
     private final Clock clock;
 
     public DoseGenerator(ScheduleRepository schedules, MedicationRepository medications,
-                         ScheduledDoseRepository doses, JdbcTemplate jdbc, TimelineCache timelineCache,
+                         ScheduledDoseRepository doses, JdbcTemplate jdbc, TimelineChanges timelineChanges,
                          DoseProperties properties, Clock clock) {
         this.schedules = schedules;
         this.medications = medications;
         this.doses = doses;
         this.jdbc = jdbc;
-        this.timelineCache = timelineCache;
+        this.timelineChanges = timelineChanges;
         this.properties = properties;
         this.clock = clock;
     }
@@ -102,7 +102,7 @@ public class DoseGenerator {
                 changedCircles.add(planned.get(i).circleId());
             }
         }
-        changedCircles.forEach(timelineCache::evictAfterCommit);
+        changedCircles.forEach(timelineChanges::timelineChanged);
         log.info("Dose generation: {} planned, {} new", planned.size(), total);
         return total;
     }
@@ -141,7 +141,7 @@ public class DoseGenerator {
         }
         insert(wanted); // existing doses are skipped by ON CONFLICT DO NOTHING
 
-        timelineCache.evictAfterCommit(circleId);
+        timelineChanges.timelineChanged(circleId);
     }
 
     private List<PlannedDose> plan(Schedule schedule, ZoneId zone, Instant now) {

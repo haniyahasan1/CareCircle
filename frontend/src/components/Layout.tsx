@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { useCircles } from '../circle/CircleContext'
+import { LiveUpdates } from '../live/LiveUpdates'
 import { ApiStatus } from './ApiStatus'
 
 /** The screens from the UI design (spec section 8), in the order caregivers use them. */
@@ -71,6 +72,8 @@ export function Layout() {
               <Link to="/circles/new" className="muted">
                 New circle
               </Link>
+              {/* key: a different circle or user gets a brand new connection */}
+              {user && <LiveUpdates key={`${current.id}-${user.id}`} circleId={current.id} myUserId={user.id} />}
             </div>
           )}
 

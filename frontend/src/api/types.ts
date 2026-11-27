@@ -139,3 +139,14 @@ export type DoseResult = {
   /** Pills left after a dose was given; null for a skip. */
   pillsRemaining: number | null
 }
+
+// ----- Live updates (TimelineChangedEvent.java), received over the WebSocket -----
+
+export type LiveEvent = {
+  circleId: number
+  type: 'DOSE_GIVEN' | 'DOSE_SKIPPED' | 'TIMELINE_CHANGED'
+  doseId: number | null
+  medicationName: string | null
+  actor: PersonRef | null
+  occurredAt: string
+}

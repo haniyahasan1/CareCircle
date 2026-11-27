@@ -16,21 +16,21 @@ import org.springframework.stereotype.Component;
 class DoseSyncListener {
 
     private final DoseGenerator generator;
-    private final TimelineCache timelineCache;
+    private final TimelineChanges timelineChanges;
 
-    DoseSyncListener(DoseGenerator generator, TimelineCache timelineCache) {
+    DoseSyncListener(DoseGenerator generator, TimelineChanges timelineChanges) {
         this.generator = generator;
-        this.timelineCache = timelineCache;
+        this.timelineChanges = timelineChanges;
     }
 
     @EventListener
     void onMedicationChanged(MedicationChangedEvent event) {
-        generator.syncMedication(event.medicationId()); // also clears the circle's cached timeline
+        generator.syncMedication(event.medicationId()); // also announces the timeline change
     }
 
     /** Their schedules were just un-assigned, and the cached timeline still shows their name. */
     @EventListener
     void onMemberLeftChain(MemberLeftChainEvent event) {
-        timelineCache.evictAfterCommit(event.circleId());
+        timelineChanges.timelineChanged(event.circleId());
     }
 }
