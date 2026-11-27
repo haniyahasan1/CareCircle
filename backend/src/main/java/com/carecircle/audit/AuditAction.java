@@ -18,5 +18,8 @@ public enum AuditAction {
     DOSE_SKIPPED,
     ESCALATION_SETTINGS_CHANGED,
     /** Recorded by the system (no actor) when a missed-dose text goes out. */
-    ESCALATION_ALERT_SENT
+    ESCALATION_ALERT_SENT,
+    NOTE_ADDED,
+    /** Recorded by the system (no actor) when a refill reminder goes out. */
+    REFILL_REMINDER_SENT
 }

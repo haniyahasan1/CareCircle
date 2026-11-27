@@ -82,3 +82,18 @@ export function formatDays(days: DayOfWeek[]): string {
     .map((d) => DAY_LABELS[d])
     .join(', ')
 }
+
+/** Today's date ("YYYY-MM-DD") in a given time zone, e.g. the care recipient's. */
+export function todayIn(timeZone: string): string {
+  // en-CA formats dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    new Date(),
+  )
+}
+
+/** "2027-01-04" -> "Jan 4, 2027". */
+export function formatShortDate(isoDate: string): string {
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(`${isoDate}T00:00:00Z`),
+  )
+}

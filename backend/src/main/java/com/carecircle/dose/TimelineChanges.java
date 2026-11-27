@@ -32,6 +32,11 @@ public class TimelineChanges {
                 null, null, null, clock.instant()));
     }
 
+    public void noteAdded(Long circleId, PersonRef author) {
+        events.publishEvent(new TimelineChangedEvent(circleId, TimelineChangedEvent.Type.NOTE_ADDED,
+                null, null, author, clock.instant()));
+    }
+
     void doseGiven(Long circleId, Long doseId, String medicationName, PersonRef actor) {
         events.publishEvent(new TimelineChangedEvent(circleId, TimelineChangedEvent.Type.DOSE_GIVEN,
                 doseId, medicationName, actor, clock.instant()));

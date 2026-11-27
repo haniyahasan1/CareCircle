@@ -23,6 +23,8 @@ public record TimelineChangedEvent(Long circleId, Type type, Long doseId, String
     public enum Type {
         DOSE_GIVEN,
         DOSE_SKIPPED,
+        /** Someone wrote a handoff note (actor is the author). */
+        NOTE_ADDED,
         /** Medications, schedules or assignments changed: re-fetch, nothing to announce. */
         TIMELINE_CHANGED
     }

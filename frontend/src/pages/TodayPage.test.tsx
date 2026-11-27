@@ -26,6 +26,7 @@ function item(overrides: Partial<TimelineItem>): TimelineItem {
 const timeline: Timeline = {
   date: '2027-01-04',
   timezone: 'America/Toronto',
+  notes: [],
   items: [
     item({
       doseId: 1,
@@ -187,5 +188,40 @@ describe('TodayPage', () => {
     const alerts = await screen.findByRole('list', { name: 'Missed-dose alerts' })
     expect(alerts).toHaveTextContent('Text sent to Omar at 8:15 AM')
     expect(alerts).toHaveTextContent("Couldn't text Priya at 8:30 AM: no mobile number")
+  })
+
+  it('shows the day\'s notes and lets a caregiver add one', async () => {
+    const withNote: Timeline = {
+      ...timeline,
+      items: [],
+      notes: [{ id: 1, author: { userId: 2, name: 'Omar' }, body: 'Ate less today', createdAt: '2027-01-04T14:30:00Z' }],
+    }
+    const { fetchMock } = renderApp(
+      '/',
+      {
+        'GET /api/circles/10/timeline': withNote,
+        'POST /api/circles/10/notes': () => ({ status: 201, body: { id: 2 } }),
+      },
+      { loggedInAs: sara },
+    )
+
+    const notes = await screen.findByRole('list', { name: 'Notes' })
+    expect(notes).toHaveTextContent('Omar · 9:30 AM')
+    expect(notes).toHaveTextContent('Ate less today')
+
+    await userEvent.type(screen.getByLabelText('Add a note for the next caregiver'), 'Took a nap after lunch')
+    await userEvent.click(screen.getByRole('button', { name: 'Add note' }))
+
+    expect(callsTo(fetchMock, 'POST', '/api/circles/10/notes')).toEqual([{ body: 'Took a nap after lunch' }])
+  })
+
+  it('does not let viewers write notes', async () => {
+    renderApp('/', { 'GET /api/circles/10/timeline': { ...timeline, items: [] } }, {
+      loggedInAs: sara,
+      circles: [circle({ myRole: 'VIEWER' })],
+    })
+
+    expect(await screen.findByText('No notes for this day.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Add a note for the next caregiver')).not.toBeInTheDocument()
   })
 })

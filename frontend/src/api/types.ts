@@ -133,6 +133,15 @@ export type Timeline = {
   date: string
   timezone: string
   items: TimelineItem[]
+  /** Handoff notes written that day, oldest first. */
+  notes: Note[]
+}
+
+export type Note = {
+  id: number
+  author: PersonRef
+  body: string
+  createdAt: string
 }
 
 // ----- Giving and skipping doses (DoseDtos.java) -----
@@ -153,7 +162,7 @@ export type DoseResult = {
 
 export type LiveEvent = {
   circleId: number
-  type: 'DOSE_GIVEN' | 'DOSE_SKIPPED' | 'TIMELINE_CHANGED'
+  type: 'DOSE_GIVEN' | 'DOSE_SKIPPED' | 'NOTE_ADDED' | 'TIMELINE_CHANGED'
   doseId: number | null
   medicationName: string | null
   actor: PersonRef | null
@@ -167,4 +176,82 @@ export type EscalationSettings = {
   firstAlertMinutes: number
   secondAlertMinutes: number
   adminAlertMinutes: number
+}
+
+// ----- Refills, history, report (RefillService, HistoryService, ReportService) -----
+
+export type RefillForecast = {
+  medicationId: number
+  name: string
+  dosage: string
+  pillsRemaining: number
+  pillsPerDose: number
+  dosesPerWeek: number
+  /** "YYYY-MM-DD": the first day a dose can't be given. Null if nothing is scheduled. */
+  runsOutOn: string | null
+  daysLeft: number | null
+  /** Runs out within 7 days. */
+  needsRefill: boolean
+}
+
+export type HistoryOutcome = 'GIVEN' | 'SKIPPED' | 'MISSED'
+
+export type HistoryFilters = {
+  from?: string
+  to?: string
+  medicationId?: number
+  caregiverId?: number
+  status?: HistoryOutcome
+  page: number
+  size: number
+}
+
+export type HistoryItem = {
+  doseId: number
+  dueAt: string
+  localDate: string
+  localTime: string
+  medicationId: number
+  medicationName: string
+  dosage: string
+  status: TimelineStatus
+  administeredBy: PersonRef | null
+  administeredAt: string | null
+  /** Given doses only: minutes after the due time. */
+  minutesLate: number | null
+  skipReason: string | null
+}
+
+export type HistoryPage = {
+  from: string
+  to: string
+  items: HistoryItem[]
+  page: number
+  size: number
+  totalItems: number
+  totalPages: number
+}
+
+export type ReportRow = {
+  medicationId: number | null
+  name: string
+  dosage: string | null
+  scheduled: number
+  givenOnTime: number
+  givenLate: number
+  skipped: number
+  missed: number
+  pending: number
+  adherencePercent: number | null
+}
+
+export type Report = {
+  recipientName: string
+  timezone: string
+  from: string
+  to: string
+  generatedAt: string
+  lateAfterMinutes: number
+  medications: ReportRow[]
+  totals: ReportRow
 }

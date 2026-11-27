@@ -121,4 +121,24 @@ describe('MedicationsPage', () => {
       },
     ])
   })
+
+  it('shows the predicted run-out date and flags a needed refill', async () => {
+    renderApp(
+      '/medications',
+      {
+        ...api,
+        'GET /api/circles/10/refills': [
+          {
+            medicationId: 7, name: 'Fictionalol', dosage: '10 mg', pillsRemaining: 5, pillsPerDose: 1,
+            dosesPerWeek: 14, runsOutOn: '2027-01-07', daysLeft: 3, needsRefill: true,
+          },
+        ],
+      },
+      { loggedInAs: sara },
+    )
+
+    expect(await screen.findByText(/Runs out around Thursday, January 7 \(in 3 days\)/)).toHaveTextContent(
+      'Refill needed:',
+    )
+  })
 })

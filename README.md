@@ -52,6 +52,10 @@ Health check: http://localhost:8080/actuator/health
 | POST | `/api/doses/{id}/administer` (optional `Idempotency-Key` header) | admin, caregiver |
 | POST | `/api/doses/{id}/skip` with `{ "reason": "Refused" }` | admin, caregiver |
 | GET / PUT | `/api/circles/{id}/escalation-settings` | any member / admin |
+| GET | `/api/circles/{id}/refills` | any member (predicted run-out dates) |
+| POST | `/api/circles/{id}/notes` | admin, caregiver (notes are read on the timeline) |
+| GET | `/api/circles/{id}/history?from=&to=&medicationId=&caregiverId=&status=&page=&size=` | any member |
+| GET | `/api/circles/{id}/report?from=&to=` | any member (adherence per medication) |
 | WS | `/ws` (STOMP) → subscribe to `/topic/circles/{id}` | members of that circle (JWT in the CONNECT frame) |
 
 Access tokens are JWTs valid for 15 minutes. Refresh tokens are valid for 14 days, single use (rotated on every refresh), and stored only as SHA-256 hashes. Inside a circle, permissions come from the member's role (`circle/Role.java`), checked by `circle/CircleAccess.java`.
@@ -100,9 +104,19 @@ EscalationService: too early? park in escalation.wait · handled? record CANCELL
 - **SMS** goes through the `Notifier` interface: `FakeNotifier` (logs) by default, `TwilioNotifier` with `SMS_PROVIDER=twilio` plus `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER`. A failed text is recorded and the chain continues.
 - Failing messages are retried 3 times, then moved to the `carecircle.dead-letters` queue.
 
+## Refills, notes, history and report
+
+- **Refill prediction** (`RefillPredictor`): counts doses per weekday, skips whole weeks with one division, then walks at most 7 days. It does the same few steps whatever the pill count. A randomized test checks it against a dose-by-dose simulation 300 times. A daily job texts admins once per run-out date, 7 days ahead.
+- **Handoff notes** appear on that day's timeline (cached with it) and arrive live in other windows. They can't be edited.
+- **History**: optional filters build the SQL from fixed fragments with named parameters (no SQL injection). Results are paged with `LIMIT`/`OFFSET` plus a matching `COUNT`.
+- **Report**: one `GROUP BY` query with `COUNT(*) FILTER (WHERE …)` per outcome. The page prints cleanly (print CSS hides the app around it).
+
 ## Tests
 
 ```bash
 cd backend && ./mvnw verify               # unit + integration tests (needs Docker for Testcontainers)
 cd frontend && npm run lint && npm test   # lint + component tests
+
+# End-to-end (a real browser): start docker compose, the backend and `npm run dev`, then
+cd frontend && npm run e2e                # log in, mark a dose as given, live update, print the report
 ```

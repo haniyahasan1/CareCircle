@@ -618,6 +618,68 @@ h3 {
   font-size: 1.15rem;
 }
 
+/* ---------- Handoff notes ---------- */
+
+.note-list {
+  list-style: none;
+  margin: var(--space-1) 0 var(--space-2);
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.note {
+  padding: var(--space-1) var(--space-2);
+  border-left: 4px solid var(--color-accent);
+  background: var(--color-surface);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.note p {
+  margin: 0.2rem 0;
+}
+
+.note__meta {
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.note__body {
+  white-space: pre-wrap; /* keep the line breaks the writer typed */
+}
+
+.note-form {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 36rem;
+}
+
+.note-form label {
+  font-weight: 600;
+}
+
+textarea {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  color: var(--color-text);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  resize: vertical;
+}
+
+.note-form .button {
+  justify-self: start;
+}
+
+.refill {
+  margin: 0.25rem 0 0;
+}
+
+.refill--soon {
+  color: var(--color-problem);
+}
+
 /* ---------- Medications ---------- */
 
 .card--stacked {
@@ -705,6 +767,144 @@ h2.card__title {
 
 .day-picker__day:has(input:checked) {
   border-color: var(--color-accent);
+}
+
+/* ---------- Tables, filters, paging (history, report) ---------- */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: flex-end;
+  margin: var(--space-2) 0;
+}
+
+.filters .field {
+  margin: 0;
+  min-width: 10rem;
+}
+
+.filters .button {
+  margin-bottom: 0.1rem;
+}
+
+/* Wide tables scroll sideways on a phone instead of squashing. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+}
+
+.data-table th,
+.data-table td {
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.data-table thead th {
+  background: var(--color-surface);
+  font-weight: 700;
+}
+
+.data-table tbody th {
+  font-weight: 600;
+}
+
+.data-table tfoot th,
+.data-table tfoot td {
+  font-weight: 700;
+  border-top: 2px solid var(--color-text);
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.pager p {
+  margin: 0;
+}
+
+.report-sheet {
+  margin-top: var(--space-3);
+}
+
+.report-sheet header p {
+  margin: 0.25rem 0;
+}
+
+.report-table td {
+  text-align: right;
+}
+
+.report-table th:not(:first-child) {
+  text-align: right;
+}
+
+.report-sheet__footer {
+  margin-top: var(--space-3);
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+/* ---------- Printing (the report) ---------- */
+
+@media print {
+  @page {
+    margin: 18mm;
+  }
+
+  /* Only the report itself: no header, navigation, footer, buttons or notices. */
+  .app-header,
+  .app-footer,
+  .no-print,
+  .live-notice {
+    display: none !important;
+  }
+
+  :root {
+    font-size: 11pt;
+    color: #000;
+    background: #fff;
+  }
+
+  .app-main {
+    max-width: none;
+    padding: 0;
+  }
+
+  .report-sheet {
+    margin: 0;
+  }
+
+  .data-table th,
+  .data-table td {
+    border-bottom: 1px solid #000;
+  }
+
+  .data-table thead th {
+    background: none;
+    border-bottom: 2px solid #000;
+  }
+
+  .muted {
+    color: #333;
+  }
+
+  /* Keep a table row together across page breaks. */
+  tr {
+    break-inside: avoid;
+  }
 }
 
 /* ---------- Wider screens ---------- */

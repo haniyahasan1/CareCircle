@@ -4,10 +4,11 @@ import { Layout } from './components/Layout'
 import { AcceptInvitePage } from './pages/AcceptInvitePage'
 import { CaregiversPage } from './pages/CaregiversPage'
 import { CreateCirclePage } from './pages/CreateCirclePage'
+import { HistoryPage } from './pages/HistoryPage'
 import { LoginPage } from './pages/LoginPage'
 import { MedicationsPage } from './pages/MedicationsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { PlaceholderPage } from './pages/PlaceholderPage'
+import { ReportPage } from './pages/ReportPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SignUpPage } from './pages/SignUpPage'
 import { TodayPage } from './pages/TodayPage'
@@ -39,20 +40,8 @@ export const routes: RouteObject[] = [
               { index: true, element: <TodayPage /> },
               { path: 'medications', element: <MedicationsPage /> },
               { path: 'caregivers', element: <CaregiversPage /> },
-              {
-                path: 'history',
-                element: <PlaceholderPage title="History" description="Every dose, with filters." milestone={7} />,
-              },
-              {
-                path: 'report',
-                element: (
-                  <PlaceholderPage
-                    title="Report"
-                    description="A printable adherence summary for doctor's appointments."
-                    milestone={7}
-                  />
-                ),
-              },
+              { path: 'history', element: <HistoryPage /> },
+              { path: 'report', element: <ReportPage /> },
               { path: 'settings', element: <SettingsPage /> },
             ],
           },

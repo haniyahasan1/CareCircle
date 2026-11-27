@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAdministerDose, useSkipDose } from '../api/doses'
+import { useAddNote } from '../api/records'
 import { useTimeline } from '../api/medications'
-import type { DoseAlert, TimelineItem, TimelineStatus } from '../api/types'
+import type { DoseAlert, Note, TimelineItem, TimelineStatus } from '../api/types'
 import { useCurrentCircle } from '../circle/CircleContext'
 import { ErrorMessage } from '../components/FormField'
 import { addDays, formatLongDate, formatTimeInZone, formatTimeOfDay } from '../format'
@@ -89,7 +90,70 @@ export function TodayPage() {
           ))}
         </ol>
       )}
+
+      {timeline.data && (
+        <NotesSection
+          circleId={circle.id}
+          notes={timeline.data.notes}
+          timeZone={timeline.data.timezone}
+          // New notes are written "now", so only offer the form on today's page.
+          canWrite={circle.myRole !== 'VIEWER' && !requestedDate}
+        />
+      )}
     </section>
+  )
+}
+
+/** Handoff notes for the day ("ate less today, seemed dizzy"), oldest first. */
+function NotesSection({ circleId, notes, timeZone, canWrite }: {
+  circleId: number
+  notes: Note[]
+  timeZone: string
+  canWrite: boolean
+}) {
+  const addNote = useAddNote(circleId)
+  const [body, setBody] = useState('')
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (body.trim()) addNote.mutate(body, { onSuccess: () => setBody('') })
+  }
+
+  return (
+    <div className="section">
+      <h2>Handoff notes</h2>
+      {notes.length === 0 ? (
+        <p className="muted">No notes for this day.</p>
+      ) : (
+        <ul className="note-list" aria-label="Notes">
+          {notes.map((note) => (
+            <li key={note.id} className="note">
+              <p className="note__meta">
+                <strong>{note.author.name}</strong> · {formatTimeInZone(note.createdAt, timeZone)}
+              </p>
+              <p className="note__body">{note.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canWrite && (
+        <form onSubmit={handleSubmit} className="note-form">
+          <ErrorMessage message={addNote.error?.message} />
+          <label htmlFor="note-body">Add a note for the next caregiver</label>
+          <textarea
+            id="note-body"
+            rows={3}
+            maxLength={1000}
+            value={body}
+            placeholder="e.g. Ate less at lunch, seemed a bit dizzy"
+            onChange={(e) => setBody(e.target.value)}
+          />
+          <button type="submit" className="button" disabled={addNote.isPending || !body.trim()}>
+            {addNote.isPending ? 'Saving…' : 'Add note'}
+          </button>
+        </form>
+      )}
+    </div>
   )
 }
 

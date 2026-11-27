@@ -21,6 +21,8 @@ function describe(event: LiveEvent): string | null {
       return `${who} marked ${event.medicationName} as given`
     case 'DOSE_SKIPPED':
       return `${who} skipped ${event.medicationName}`
+    case 'NOTE_ADDED':
+      return `${who} added a note`
     default:
       return null
   }

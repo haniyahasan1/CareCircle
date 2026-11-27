@@ -21,7 +21,12 @@ public final class TimelineDtos {
      * @param date     the day, in the recipient's calendar
      * @param timezone the recipient's zone; every localTime below is in this zone
      */
-    public record TimelineResponse(LocalDate date, String timezone, List<TimelineItem> items) {
+    public record TimelineResponse(LocalDate date, String timezone, List<TimelineItem> items,
+                                   List<TimelineNotes.TimelineNote> notes) {
+    }
+
+    /** What's cached in Redis for one day: facts only (no statuses). */
+    record CachedDay(List<TimelineEntry> entries, List<TimelineNotes.TimelineNote> notes) {
     }
 
     /**

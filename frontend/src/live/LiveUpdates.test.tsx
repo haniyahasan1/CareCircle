@@ -4,7 +4,7 @@ import type { LiveEvent, Timeline } from '../api/types'
 import { FakeStompClient } from '../test/fakeStomp'
 import { renderApp, sara } from '../test/renderApp'
 
-const emptyDay: Timeline = { date: '2027-01-04', timezone: 'America/Toronto', items: [] }
+const emptyDay: Timeline = { date: '2027-01-04', timezone: 'America/Toronto', items: [], notes: [] }
 
 function event(overrides: Partial<LiveEvent>): LiveEvent {
   return {

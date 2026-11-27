@@ -42,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // the clock see the result within a second or two.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"carecircle.doses.generation-cron=-", "carecircle.idempotency.cleanup-cron=-",
+                "carecircle.refills.reminder-cron=-",
                 "carecircle.outbox.poll-interval-ms=100", "carecircle.escalation.scan-interval-ms=200",
                 "carecircle.escalation.max-wait-hop=1s"})
 @AutoConfigureMockMvc

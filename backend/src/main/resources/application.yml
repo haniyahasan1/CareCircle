@@ -72,6 +72,9 @@ carecircle:
   websocket:
     # Pages allowed to open the live-updates WebSocket (comma-separated in an env variable).
     allowed-origins: ${FRONTEND_BASE_URL:http://localhost:5173}
+  refills:
+    # Daily at 14:00 UTC (morning across the Americas). Texts admins 7 days before run-out.
+    reminder-cron: "0 0 14 * * *"
   outbox:
     poll-interval-ms: 1000
   escalation:

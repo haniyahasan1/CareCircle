@@ -49,7 +49,7 @@ class TimelineCacheTest {
 
     @Test
     void failedWritesAndEvictionsDontThrow() {
-        assertThatCode(() -> cache.put(1L, LocalDate.parse("2027-01-04"), List.of())).doesNotThrowAnyException();
+        assertThatCode(() -> cache.put(1L, LocalDate.parse("2027-01-04"), new TimelineDtos.CachedDay(List.of(), List.of()))).doesNotThrowAnyException();
         assertThatCode(() -> cache.evict(1L)).doesNotThrowAnyException();
     }
 }

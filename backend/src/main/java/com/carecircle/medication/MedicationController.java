@@ -27,10 +27,19 @@ public class MedicationController {
 
     private final MedicationService medicationService;
     private final ScheduleService scheduleService;
+    private final RefillService refillService;
 
-    public MedicationController(MedicationService medicationService, ScheduleService scheduleService) {
+    public MedicationController(MedicationService medicationService, ScheduleService scheduleService,
+                                RefillService refillService) {
         this.medicationService = medicationService;
         this.scheduleService = scheduleService;
+        this.refillService = refillService;
+    }
+
+    /** Predicted run-out date for each medication, soonest first (spec: GET /refills). */
+    @GetMapping("/api/circles/{circleId}/refills")
+    public List<RefillService.Forecast> refills(@CurrentUserId Long userId, @PathVariable Long circleId) {
+        return refillService.forCircle(userId, circleId);
     }
 
     // ----- Medications -----

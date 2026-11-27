@@ -35,7 +35,7 @@ import java.util.Optional;
 public class TimelineCache {
 
     private static final Logger log = LoggerFactory.getLogger(TimelineCache.class);
-    private static final TypeReference<List<TimelineEntry>> ENTRY_LIST = new TypeReference<>() {
+    private static final TypeReference<TimelineDtos.CachedDay> CACHED_DAY = new TypeReference<>() {
     };
 
     private final StringRedisTemplate redis;
@@ -52,20 +52,20 @@ public class TimelineCache {
         return "timeline:circle:" + circleId;
     }
 
-    public Optional<List<TimelineEntry>> get(Long circleId, LocalDate date) {
+    public Optional<TimelineDtos.CachedDay> get(Long circleId, LocalDate date) {
         try {
             Object json = redis.opsForHash().get(key(circleId), date.toString());
-            return json == null ? Optional.empty() : Optional.of(objectMapper.readValue((String) json, ENTRY_LIST));
+            return json == null ? Optional.empty() : Optional.of(objectMapper.readValue((String) json, CACHED_DAY));
         } catch (Exception e) {
             log.warn("Timeline cache read failed, using the database instead: {}", e.getMessage());
             return Optional.empty();
         }
     }
 
-    public void put(Long circleId, LocalDate date, List<TimelineEntry> entries) {
+    public void put(Long circleId, LocalDate date, TimelineDtos.CachedDay day) {
         try {
             String key = key(circleId);
-            redis.opsForHash().put(key, date.toString(), objectMapper.writeValueAsString(entries));
+            redis.opsForHash().put(key, date.toString(), objectMapper.writeValueAsString(day));
             // A safety net, not the main mechanism: entries are deleted on every change, but if an
             // eviction were ever lost (Redis briefly down) the stale data would still age out.
             redis.expire(key, properties.timelineCacheTtl());

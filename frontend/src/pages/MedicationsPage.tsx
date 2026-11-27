@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMembers } from '../api/circles'
+import { useRefills } from '../api/records'
 import {
   useDeleteSchedule,
   useMedications,
@@ -7,12 +8,12 @@ import {
   useSaveSchedule,
   useStopMedication,
 } from '../api/medications'
-import type { Circle, Medication, Member, Schedule } from '../api/types'
+import type { Circle, Medication, Member, RefillForecast, Schedule } from '../api/types'
 import { useCurrentCircle } from '../circle/CircleContext'
 import { ErrorMessage } from '../components/FormField'
 import { MedicationForm } from '../components/MedicationForm'
 import { ScheduleForm } from '../components/ScheduleForm'
-import { formatDays, formatTimeOfDay } from '../format'
+import { formatDays, formatLongDate, formatTimeOfDay } from '../format'
 
 /**
  * The medication manager: every active medication with its pill count and schedules.
@@ -24,8 +25,12 @@ export function MedicationsPage() {
   const isAdmin = circle.myRole === 'ADMIN'
   const medications = useMedications(circle.id)
   const members = useMembers(circle.id)
+  const refills = useRefills(circle.id)
   const saveMedication = useSaveMedication(circle.id)
   const [adding, setAdding] = useState(false)
+
+  // medicationId -> forecast, built once (O(n)), so each card's lookup is O(1).
+  const refillById = new Map((refills.data ?? []).map((r) => [r.medicationId, r]))
 
   // Only people who can log doses can be assigned a schedule.
   const assignable = (members.data ?? []).filter((m) => m.role !== 'VIEWER')
@@ -68,6 +73,7 @@ export function MedicationsPage() {
             medication={medication}
             isAdmin={isAdmin}
             assignable={assignable}
+            refill={refillById.get(medication.id)}
           />
         ))}
       </ul>
@@ -75,12 +81,18 @@ export function MedicationsPage() {
   )
 }
 
-type CardProps = { circle: Circle; medication: Medication; isAdmin: boolean; assignable: Member[] }
+type CardProps = {
+  circle: Circle
+  medication: Medication
+  isAdmin: boolean
+  assignable: Member[]
+  refill?: RefillForecast
+}
 
 /** What the card is showing: just details, or one of the edit forms. */
 type Mode = { kind: 'view' } | { kind: 'edit' } | { kind: 'schedule'; schedule?: Schedule }
 
-function MedicationCard({ circle, medication, isAdmin, assignable }: CardProps) {
+function MedicationCard({ circle, medication, isAdmin, assignable, refill }: CardProps) {
   const [mode, setMode] = useState<Mode>({ kind: 'view' })
   const saveMedication = useSaveMedication(circle.id)
   const stopMedication = useStopMedication(circle.id)
@@ -103,6 +115,7 @@ function MedicationCard({ circle, medication, isAdmin, assignable }: CardProps) 
         <p>
           <strong>{medication.pillsRemaining}</strong> pills left · {medication.pillsPerDose} per dose
         </p>
+        {refill && <RefillLine refill={refill} />}
       </div>
 
       <ErrorMessage message={stopMedication.error?.message ?? deleteSchedule.error?.message} />
@@ -183,5 +196,18 @@ function MedicationCard({ circle, medication, isAdmin, assignable }: CardProps) 
         </div>
       )}
     </li>
+  )
+}
+
+/** "Runs out around Monday, January 18 (in 14 days)", highlighted when a refill is needed. */
+function RefillLine({ refill }: { refill: RefillForecast }) {
+  if (refill.runsOutOn === null || refill.daysLeft === null) return null
+  const when =
+    refill.daysLeft === 0 ? 'today' : refill.daysLeft === 1 ? 'tomorrow' : `in ${refill.daysLeft} days`
+  return (
+    <p className={refill.needsRefill ? 'refill refill--soon' : 'refill'}>
+      {refill.needsRefill && <strong>Refill needed: </strong>}
+      Runs out around {formatLongDate(refill.runsOutOn)} ({when})
+    </p>
   )
 }
