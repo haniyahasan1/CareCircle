@@ -22,6 +22,7 @@ public class AuthService {
     private static final int BCRYPT_MAX_BYTES = 72;
 
     private final UserRepository users;
+    private final LoginRateLimiter rateLimiter;
     private final PasswordEncoder passwordEncoder;
     private final AccessTokenService accessTokens;
     private final RefreshTokenService refreshTokens;
@@ -35,8 +36,9 @@ public class AuthService {
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, AccessTokenService accessTokens,
-                       RefreshTokenService refreshTokens, Clock clock) {
+                       RefreshTokenService refreshTokens, LoginRateLimiter rateLimiter, Clock clock) {
         this.users = users;
+        this.rateLimiter = rateLimiter;
         this.passwordEncoder = passwordEncoder;
         this.accessTokens = accessTokens;
         this.refreshTokens = refreshTokens;
@@ -61,14 +63,21 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse login(LoginRequest request) {
-        User user = users.findByEmail(User.normalizeEmail(request.email())).orElse(null);
+    /** @param clientIp the caller's IP address, for rate limiting */
+    public AuthResponse login(LoginRequest request, String clientIp) {
+        String email = User.normalizeEmail(request.email());
+        // Before the (deliberately slow) BCrypt check, so blocked attempts cost almost nothing.
+        rateLimiter.checkAllowed(clientIp, email);
+        User user = users.findByEmail(email).orElse(null);
         String hashToCheck = user != null ? user.getPasswordHash() : dummyHash;
 
         boolean passwordMatches = passwordEncoder.matches(request.password(), hashToCheck);
         if (user == null || !passwordMatches) {
+            // Counted for unknown emails too, so the limit doesn't reveal which accounts exist.
+            rateLimiter.recordFailure(email);
             throw ApiException.unauthorized(BAD_CREDENTIALS);
         }
+        rateLimiter.recordSuccess(email);
         return issueTokens(user);
     }
 

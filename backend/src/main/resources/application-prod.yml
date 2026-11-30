@@ -1,0 +1,13 @@
+# Production settings, on top of application.yml. Enabled with SPRING_PROFILES_ACTIVE=prod
+# (docker-compose.prod.yml does this). Secrets come from environment variables, never this file.
+
+management:
+  endpoint:
+    health:
+      # Public health check says only UP or DOWN, not which database or broker is behind it.
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    com.carecircle: INFO

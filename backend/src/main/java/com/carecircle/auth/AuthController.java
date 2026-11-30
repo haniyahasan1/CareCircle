@@ -6,6 +6,7 @@ import com.carecircle.auth.AuthDtos.RefreshRequest;
 import com.carecircle.auth.AuthDtos.RegisterRequest;
 import com.carecircle.auth.AuthDtos.UserResponse;
 import com.carecircle.common.security.CurrentUserId;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,8 +38,10 @@ public class AuthController {
     }
 
     @PostMapping("/api/auth/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        // The client's address. Behind the HTTPS proxy in production, Tomcat takes it from the
+        // X-Forwarded-For header the proxy adds (server.forward-headers-strategy in application.yml).
+        return authService.login(request, http.getRemoteAddr());
     }
 
     @PostMapping("/api/auth/refresh")

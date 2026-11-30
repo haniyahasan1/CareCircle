@@ -1,0 +1,37 @@
+# Caddy web server configuration (used by the frontend Docker image).
+#
+# SITE_ADDRESS is the public name, e.g. carecircle.203-0-113-7.sslip.io. With a name, Caddy gets
+# and renews a free HTTPS certificate (Let's Encrypt) automatically and redirects http to https.
+# Default ":80" = plain http on any name, for running locally.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# Everything the API serves goes to the Spring Boot container.
+	@backend path /api/* /ws /actuator/health /swagger-ui.html /swagger-ui/* /v3/api-docs /v3/api-docs/*
+	handle @backend {
+		reverse_proxy {$BACKEND_ADDRESS:backend:8080}
+	}
+
+	# Everything else is the React app. Unknown paths (/medications, /history...) get
+	# index.html, and React Router shows the right page.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+
+		header {
+			# Only load scripts, styles and connections from this site (blocks injected scripts).
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy strict-origin-when-cross-origin
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+			Strict-Transport-Security "max-age=31536000"
+		}
+		# Bundled files have a content hash in their name, so they can be cached forever;
+		# index.html must always be fresh so new versions are picked up.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@html path / /index.html
+		header @html Cache-Control "no-cache"
+	}
+}

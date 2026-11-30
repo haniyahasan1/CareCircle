@@ -39,7 +39,7 @@ import java.time.Duration;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, ProblemJsonSecurityHandlers problems) throws Exception {
         http
                 // CSRF attacks rely on the browser sending cookies automatically. We authenticate
                 // with a header the browser never adds on its own, so CSRF protection isn't needed.
@@ -57,11 +57,22 @@ public class SecurityConfig {
                         // here, so the token is checked in the STOMP CONNECT frame instead
                         // (notification/StompAuthInterceptor).
                         .requestMatchers("/ws").permitAll()
+                        // API documentation (springdoc): the OpenAPI JSON and Swagger UI
+                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
+                        .permitAll()
+                        // Demo login details, shown on the login page when the demo is enabled
+                        .requestMatchers(HttpMethod.GET, "/api/demo").permitAll()
                         // Spring forwards errors to /error; without this, error responses for
                         // anonymous calls would be hidden behind a 401.
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
+                // Same JSON error shape as the rest of the API for 401 and 403.
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(problems.unauthorized())
+                        .accessDeniedHandler(problems.forbidden()))
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(Customizer.withDefaults())
+                        .authenticationEntryPoint(problems.unauthorized()));
         return http.build();
     }
 

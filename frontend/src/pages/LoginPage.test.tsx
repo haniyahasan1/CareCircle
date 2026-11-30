@@ -48,4 +48,36 @@ describe('LoginPage', () => {
     await screen.findByRole('heading', { name: 'Today' })
     expect(router.state.location.pathname).toBe('/')
   })
+
+  it('offers the demo account when the server has one', async () => {
+    const { fetchMock } = renderApp('/login', {
+      'GET /api/demo': { enabled: true, email: 'demo@carecircle.example', password: 'demo-pass' },
+      'POST /api/auth/login': authResponse(sara),
+      'GET /api/circles': [circle()],
+      'GET /api/circles/10/timeline': { date: '2027-01-04', timezone: 'America/Toronto', items: [], notes: [] },
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log in to the demo' }))
+
+    expect(callsTo(fetchMock, 'POST', '/api/auth/login')).toEqual([
+      { email: 'demo@carecircle.example', password: 'demo-pass' },
+    ])
+    await screen.findByRole('heading', { name: 'Today' })
+  })
+
+  it('shows the rate-limit message after too many attempts', async () => {
+    renderApp('/login', {
+      'POST /api/auth/login': () => ({
+        status: 429,
+        body: { detail: 'Too many incorrect passwords for this account. Please wait 15 minutes and try again.' },
+      }),
+    })
+
+    await userEvent.type(await screen.findByLabelText('Email'), 'sara@example.com')
+    await userEvent.type(screen.getByLabelText('Password'), 'guess')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please wait 15 minutes')
+    expect(screen.queryByRole('button', { name: 'Log in to the demo' })).not.toBeInTheDocument()
+  })
 })

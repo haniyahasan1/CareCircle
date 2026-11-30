@@ -52,6 +52,21 @@ spring:
       # instead of the request hanging.
       timeout: 500ms
 
+server:
+  # Behind the HTTPS proxy (Caddy) in production, take the client's IP and https scheme from
+  # the X-Forwarded-* headers it adds. Tomcat only trusts them from private-network proxies.
+  forward-headers-strategy: native
+  # Never put stack traces or exception messages into error responses.
+  error:
+    include-stacktrace: never
+    include-message: never
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+
 carecircle:
   jwt:
     issuer: carecircle
@@ -75,6 +90,15 @@ carecircle:
   refills:
     # Daily at 14:00 UTC (morning across the Americas). Texts admins 7 days before run-out.
     reminder-cron: "0 0 14 * * *"
+  rate-limit:
+    login:
+      max-failures-per-email: 5
+      email-window: 15m
+      max-attempts-per-ip: 30
+      ip-window: 1m
+  demo:
+    # Creates a fictional demo circle at startup and offers "Try the demo" on the login page.
+    enabled: ${DEMO_ENABLED:false}
   outbox:
     poll-interval-ms: 1000
   escalation:

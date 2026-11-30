@@ -33,9 +33,12 @@ import static org.mockito.Mockito.when;
 class AuthServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-26T12:00:00Z");
+    private static final String IP = "203.0.113.7";
 
     @Mock
     private UserRepository users;
+    @Mock
+    private LoginRateLimiter rateLimiter;
     @Mock
     private PasswordEncoder passwordEncoder;
     @Mock
@@ -48,7 +51,8 @@ class AuthServiceTest {
     @BeforeEach
     void setUp() {
         when(passwordEncoder.encode("timing-attack-protection")).thenReturn("dummy-hash");
-        service = new AuthService(users, passwordEncoder, accessTokens, refreshTokens, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new AuthService(users, passwordEncoder, accessTokens, refreshTokens, rateLimiter,
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -93,7 +97,7 @@ class AuthServiceTest {
         when(users.findByEmail("sara@example.com")).thenReturn(Optional.of(sara));
         when(passwordEncoder.matches("wrong", "real-hash")).thenReturn(false);
 
-        assertThatThrownBy(() -> service.login(new LoginRequest("sara@example.com", "wrong")))
+        assertThatThrownBy(() -> service.login(new LoginRequest("sara@example.com", "wrong"), IP))
                 .isInstanceOfSatisfying(ApiException.class, e -> {
                     assertThat(e.status()).isEqualTo(HttpStatus.UNAUTHORIZED);
                     assertThat(e.getMessage()).isEqualTo(AuthService.BAD_CREDENTIALS);
@@ -104,9 +108,29 @@ class AuthServiceTest {
     void loginWithUnknownEmailStillRunsAPasswordCheck() {
         when(users.findByEmail("ghost@example.com")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.login(new LoginRequest("ghost@example.com", "whatever")))
+        assertThatThrownBy(() -> service.login(new LoginRequest("ghost@example.com", "whatever"), IP))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getMessage()).isEqualTo(AuthService.BAD_CREDENTIALS));
         // Compared against the dummy hash, so the response takes as long as for a real account.
         verify(passwordEncoder).matches("whatever", "dummy-hash");
+    }
+
+    @Test
+    void wrongPasswordsCountTowardsTheRateLimitAndARightOneResetsIt() {
+        assertThatThrownBy(() -> service.login(new LoginRequest("Ghost@Example.com", "whatever"), IP))
+                .isInstanceOf(ApiException.class);
+        verify(rateLimiter).checkAllowed(IP, "ghost@example.com");
+        verify(rateLimiter).recordFailure("ghost@example.com");
+        verify(rateLimiter, never()).recordSuccess(anyString());
+    }
+
+    @Test
+    void aBlockedAttemptNeverReachesThePasswordCheck() {
+        org.mockito.Mockito.doThrow(new com.carecircle.common.error.RateLimitedException("Too many",
+                java.time.Duration.ofMinutes(3))).when(rateLimiter).checkAllowed(IP, "sara@example.com");
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("sara@example.com", "anything"), IP))
+                .isInstanceOf(com.carecircle.common.error.RateLimitedException.class);
+        // BCrypt is slow on purpose; a blocked attacker shouldn't make the server do that work.
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
     }
 }

@@ -1,10 +1,22 @@
-# Builds and tests the backend and frontend on every push and pull request.
-# The two jobs run in parallel on fresh GitHub-hosted Ubuntu machines.
+# CI/CD for CareCircle.
+#
+#   every push and pull request:  backend tests  ─┐
+#                                 frontend tests ─┼─▶ end-to-end tests (the real Docker images)
+#                                                 │
+#   merge (push) to main only:                    └─▶ build + push images ─▶ deploy to the server
+#
+# The deploy step needs repository secrets (see DEPLOYMENT.md). Until they exist it is skipped,
+# so the pipeline still goes green.
 name: CI
 
 on:
   push:
   pull_request:
+
+# A newer push to the same branch cancels the run that's still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:
@@ -15,15 +27,13 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v5
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven   # reuse downloaded dependencies between runs
-
-      # verify = compile, unit tests (*Test), integration tests (*IT).
-      # Integration tests use Testcontainers; GitHub's Ubuntu runners have Docker installed.
+          cache: maven
+      # verify = compile, unit tests (*Test), integration tests (*IT) against real Postgres,
+      # Redis and RabbitMQ in Testcontainers (GitHub's Ubuntu runners have Docker).
       - name: Build and test
         run: ./mvnw -B verify
 
@@ -35,18 +45,129 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    name: End-to-end (Playwright, production images)
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # Throwaway secrets, just for this run.
+      - name: Start the production stack
+        run: |
+          cat > .env <<EOF
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          RABBITMQ_PASSWORD=$(openssl rand -hex 24)
+          JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+          SITE_ADDRESS=:80
+          PUBLIC_URL=http://localhost
+          DEMO_ENABLED=true
+          EOF
+          docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 300
 
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Install Playwright and Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Wait for the API
+        run: timeout 120 bash -c 'until curl -fs http://localhost/actuator/health; do sleep 2; done'
+      - name: Run end-to-end tests
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost
+        run: npm run e2e
+      - name: Keep the printed report and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: frontend/e2e-results/
+      - name: Backend logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs backend --tail 200
 
-      - name: Install dependencies
-        run: npm ci   # installs exactly what package-lock.json says
-      - name: Lint
-        run: npm run lint
-      - name: Test
-        run: npm test
-      - name: Type-check and build
-        run: npm run build
+  deploy:
+    name: Build images and deploy
+    needs: [e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   # push images to the GitHub Container Registry (ghcr.io)
+    env:
+      EC2_HOST: ${{ secrets.EC2_HOST }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # Image names must be lowercase; GitHub user names may not be.
+      - name: Image names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "BACKEND_IMAGE=ghcr.io/${owner}/carecircle-backend" >> "$GITHUB_ENV"
+          echo "WEB_IMAGE=ghcr.io/${owner}/carecircle-web" >> "$GITHUB_ENV"
+
+      # QEMU + Buildx build images for both Intel (amd64) and ARM (arm64) servers.
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.BACKEND_IMAGE }}:latest,${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+      - name: Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.WEB_IMAGE }}:latest,${{ env.WEB_IMAGE }}:${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      - name: Deploy to the server
+        if: env.EC2_HOST != ''
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_USER: ${{ secrets.EC2_USER || 'ubuntu' }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh_opts="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new"
+          # Send the latest compose file, then pull the new images and restart what changed.
+          scp $ssh_opts docker-compose.prod.yml "$EC2_USER@$EC2_HOST:carecircle/docker-compose.prod.yml"
+          ssh $ssh_opts "$EC2_USER@$EC2_HOST" '
+            cd ~/carecircle &&
+            docker compose -f docker-compose.prod.yml pull &&
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans &&
+            docker image prune -f'
+
+      - name: Deploy skipped
+        if: env.EC2_HOST == ''
+        run: echo "::notice::Images pushed. No EC2_HOST secret yet, so nothing was deployed (see DEPLOYMENT.md)."

@@ -44,7 +44,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         properties = {"carecircle.doses.generation-cron=-", "carecircle.idempotency.cleanup-cron=-",
                 "carecircle.refills.reminder-cron=-",
                 "carecircle.outbox.poll-interval-ms=100", "carecircle.escalation.scan-interval-ms=200",
-                "carecircle.escalation.max-wait-hop=1s"})
+                "carecircle.escalation.max-wait-hop=1s",
+                // Every test request comes from 127.0.0.1; LoginRateLimitIT tests the IP limit separately.
+                "carecircle.rate-limit.login.max-attempts-per-ip=100000"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
 public abstract class AbstractIntegrationTest {
@@ -67,7 +69,7 @@ public abstract class AbstractIntegrationTest {
     }
 
     /** A registered user plus the tokens they got at registration. */
-    protected record TestUser(long id, String name, String email, String password,
+    public record TestUser(long id, String name, String email, String password,
                               String accessToken, String refreshToken) {
     }
 
