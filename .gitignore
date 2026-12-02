@@ -19,3 +19,4 @@ frontend/dist/
 # Playwright output (screenshots, traces, the report PDF)
 frontend/e2e-results/
 frontend/playwright-report/
+DEPLOYMENT.md
