@@ -1,10 +1,8 @@
 # CareCircle
 
-[![CI](https://github.com/YOUR-GITHUB-NAME/carecircle/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR-GITHUB-NAME/carecircle/actions/workflows/ci.yml)
+[![CI](https://github.com/haniyahasan1/CareCircle/actions/workflows/ci.yml/badge.svg)](https://github.com/haniyahasan1/CareCircle/actions/workflows/ci.yml)
 
 **A shared app that makes sure Mom never gets her medication twice, or not at all, when several people are caring for her.**
-
-**Live demo:** _coming soon_ (see [DEPLOYMENT.md](DEPLOYMENT.md)) · Demo login: `demo@carecircle.example` / `demo-password-2026`, or the **Log in to the demo** button.
 
 > Portfolio project using fictional data only. It is not a medical device.
 
